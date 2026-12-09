@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>카드 짝 맞추기 게임</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --card-surface: #ffffff;
+      --text: #1f2328;
+      --muted: #656d76;
+      --accent: #0969da;
+      --accent-soft: #ddf4ff;
+      --success: #1a7f37;
+      --success-soft: #dafbe1;
+      --border: #d0d7de;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
+      background: linear-gradient(135deg, #f6f8fa 0%, #eaf2ff 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .app {
+      background: var(--card-surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      max-width: 560px;
+      width: 100%;
+      padding: 28px 24px;
+      box-shadow: 0 12px 32px rgba(31, 35, 40, 0.08);
+    }
+
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .title-wrap h1 {
+      font-size: 1.55rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+
+    .title-wrap p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .back-link {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+      white-space: nowrap;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+    }
+
+    .back-link:hover {
+      opacity: 0.85;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .difficulty {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.92;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .stat-label {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-size: 1.08rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .board {
+      display: grid;
+      gap: 10px;
+      perspective: 900px;
+      margin-bottom: 16px;
+    }
+
+    .board.grid-4 {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .board.grid-6 {
+      grid-template-columns: repeat(6, 1fr);
+    }
+
+    .game-card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1.1;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+      transform-style: preserve-3d;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .game-card.flipped,
+    .game-card.matched {
+      transform: rotateY(180deg);
+    }
+
+    .game-card.matched {
+      cursor: default;
+    }
+
+    .face {
+      position: absolute;
+      inset: 0;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      user-select: none;
+    }
+
+    .face-back {
+      background: linear-gradient(145deg, #0969da, #218bff);
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 1.5rem;
+      font-weight: 700;
+      box-shadow: 0 4px 10px rgba(9, 105, 218, 0.18);
+    }
+
+    .game-card:not(.flipped):not(.matched):hover .face-back {
+      filter: brightness(1.06);
+    }
+
+    .face-front {
+      background: #ffffff;
+      border: 2px solid var(--border);
+      transform: rotateY(180deg);
+      font-size: 2rem;
+    }
+
+    .game-card.matched .face-front {
+      background: var(--success-soft);
+      border-color: var(--success);
+    }
+
+    .message {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+
+    .message.win {
+      background: var(--success-soft);
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    @media (max-width: 480px) {
+      .app {
+        padding: 20px 14px;
+      }
+
+      .board.grid-6 {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .face-front {
+        font-size: 1.65rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div class="title-wrap">
+        <h1>카드 짝 맞추기</h1>
+        <p>같은 그림 카드 두 장을 찾아 모두 뒤집어 보세요!</p>
+      </div>
+      <a class="back-link" href="index.html">소개 페이지</a>
+    </header>
+
+    <div class="controls">
+      <div class="difficulty" role="group" aria-label="난이도 선택">
+        <button class="btn" data-pairs="6" type="button">쉬움 (12장)</button>
+        <button class="btn active" data-pairs="8" type="button">보통 (16장)</button>
+        <button class="btn" data-pairs="12" type="button">어려움 (24장)</button>
+      </div>
+      <button class="btn btn-primary" id="restartBtn" type="button">새 게임</button>
+    </div>
+
+    <section class="stats" aria-label="게임 기록">
+      <div class="stat-box">
+        <span class="stat-label">시도 횟수</span>
+        <span class="stat-value" id="moves">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">경과 시간</span>
+        <span class="stat-value" id="timer">00:00</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">최고 기록</span>
+        <span class="stat-value" id="bestScore">-</span>
+      </div>
+    </section>
+
+    <section class="board grid-4" id="board" aria-label="카드 보드"></section>
+
+    <div class="message" id="message" aria-live="polite">
+      카드를 클릭하면 게임이 시작됩니다.
+    </div>
+  </main>
+
+  <script>
+    const SYMBOLS = [
+      "🍎", "🍋", "🍇", "🍉",
+      "🍒", "🍑", "🥝", "🍓",
+      "🦊", "🐼", "🐸", "🐙"
+    ];
+
+    const boardEl = document.getElementById("board");
+    const movesEl = document.getElementById("moves");
+    const timerEl = document.getElementById("timer");
+    const bestScoreEl = document.getElementById("bestScore");
+    const messageEl = document.getElementById("message");
+    const restartBtn = document.getElementById("restartBtn");
+    const diffButtons = document.querySelectorAll(".difficulty .btn");
+
+    let pairCount = 8;
+    let flippedCards = [];
+    let matchedPairs = 0;
+    let moves = 0;
+    let seconds = 0;
+    let timerId = null;
+    let isLocked = false;
+    let hasStarted = false;
+
+    function shuffle(array) {
+      const copy = [...array];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function formatTime(totalSeconds) {
+      const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+      const secs = String(totalSeconds % 60).padStart(2, "0");
+      return `${mins}:${secs}`;
+    }
+
+    function getBestKey() {
+      return `memory-card-best-${pairCount}`;
+    }
+
+    function loadBestScore() {
+      try {
+        const saved = localStorage.getItem(getBestKey());
+        bestScoreEl.textContent = saved ? `${saved}회` : "-";
+      } catch {
+        bestScoreEl.textContent = "-";
+      }
+    }
+
+    function saveBestScore(currentMoves) {
+      try {
+        const key = getBestKey();
+        const prev = Number(localStorage.getItem(key));
+        if (!prev || currentMoves < prev) {
+          localStorage.setItem(key, String(currentMoves));
+          bestScoreEl.textContent = `${currentMoves}회`;
+          return true;
+        }
+      } catch {
+        // Ignore storage errors in restricted environments
+      }
+      return false;
+    }
+
+    function startTimer() {
+      if (timerId !== null) return;
+      timerId = setInterval(() => {
+        seconds += 1;
+        timerEl.textContent = formatTime(seconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function createCardElement(symbol, index) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "game-card";
+      card.dataset.symbol = symbol;
+      card.setAttribute("aria-label", `${index + 1}번 카드`);
+
+      card.innerHTML = `
+        <span class="face face-back" aria-hidden="true">?</span>
+        <span class="face face-front" aria-hidden="true">${symbol}</span>
+      `;
+
+      card.addEventListener("click", () => handleCardClick(card));
+      return card;
+    }
+
+    function handleCardClick(card) {
+      if (isLocked) return;
+      if (card.classList.contains("flipped") || card.classList.contains("matched")) return;
+
+      if (!hasStarted) {
+        hasStarted = true;
+        startTimer();
+        messageEl.textContent = "짝이 맞는 카드를 찾아보세요!";
+      }
+
+      card.classList.add("flipped");
+      flippedCards.push(card);
+
+      if (flippedCards.length < 2) return;
+
+      moves += 1;
+      movesEl.textContent = String(moves);
+
+      const [first, second] = flippedCards;
+      if (first.dataset.symbol === second.dataset.symbol) {
+        first.classList.add("matched");
+        second.classList.add("matched");
+        first.disabled = true;
+        second.disabled = true;
+        flippedCards = [];
+        matchedPairs += 1;
+
+        if (matchedPairs === pairCount) {
+          handleWin();
+        }
+      } else {
+        isLocked = true;
+        setTimeout(() => {
+          first.classList.remove("flipped");
+          second.classList.remove("flipped");
+          flippedCards = [];
+          isLocked = false;
+        }, 700);
+      }
+    }
+
+    function handleWin() {
+      stopTimer();
+      const isNewRecord = saveBestScore(moves);
+      messageEl.classList.add("win");
+      messageEl.textContent = isNewRecord
+        ? `축하합니다! ${moves}회 (${formatTime(seconds)})로 신기록을 달성했습니다!`
+        : `성공! ${moves}회, ${formatTime(seconds)} 만에 모든 짝을 맞췄습니다!`;
+    }
+
+    function initGame() {
+      stopTimer();
+      flippedCards = [];
+      matchedPairs = 0;
+      moves = 0;
+      seconds = 0;
+      isLocked = false;
+      hasStarted = false;
+
+      movesEl.textContent = "0";
+      timerEl.textContent = "00:00";
+      messageEl.classList.remove("win");
+      messageEl.textContent = "카드를 클릭하면 게임이 시작됩니다.";
+      loadBestScore();
+
+      boardEl.className = pairCount === 12 ? "board grid-6" : "board grid-4";
+      boardEl.innerHTML = "";
+
+      const chosenSymbols = SYMBOLS.slice(0, pairCount);
+      const deck = shuffle([...chosenSymbols, ...chosenSymbols]);
+      deck.forEach((symbol, index) => {
+        boardEl.appendChild(createCardElement(symbol, index));
+      });
+    }
+
+    diffButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        diffButtons.forEach((btn) => btn.classList.remove("active"));
+        button.classList.add("active");
+        pairCount = Number(button.dataset.pairs);
+        initGame();
+      });
+    });
+
+    restartBtn.addEventListener("click", initGame);
+
+    initGame();
+  </script>
+</body>
+</html>
