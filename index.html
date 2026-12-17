@@ -2,184 +2,346 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>안녕하세요! 자기소개 페이지</title>
-  <style>
-    :root {
-      --bg: #f6f8fa;
-      --card: #ffffff;
-      --text: #1f2328;
-      --muted: #656d76;
-      --accent: #0969da;
-      --accent-soft: #ddf4ff;
-      --border: #d0d7de;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", sans-serif;
-      background: linear-gradient(135deg, #f6f8fa 0%, #eaf2ff 100%);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-      line-height: 1.6;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      max-width: 640px;
-      width: 100%;
-      padding: 40px 36px;
-      box-shadow: 0 12px 32px rgba(31, 35, 40, 0.08);
-    }
-
-    .badge {
-      display: inline-block;
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: 0.85rem;
-      font-weight: 600;
-      padding: 4px 12px;
-      border-radius: 999px;
-      margin-bottom: 16px;
-    }
-
-    h1 {
-      font-size: 2rem;
-      font-weight: 700;
-      margin-bottom: 8px;
-      letter-spacing: -0.02em;
-    }
-
-    .subtitle {
-      color: var(--muted);
-      font-size: 1.05rem;
-      margin-bottom: 28px;
-    }
-
-    .section {
-      margin-bottom: 24px;
-    }
-
-    .section h2 {
-      font-size: 1rem;
-      font-weight: 700;
-      margin-bottom: 10px;
-      color: var(--text);
-    }
-
-    .section p {
-      color: var(--muted);
-      font-size: 0.96rem;
-    }
-
-    .tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .tag {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 0.88rem;
-      padding: 5px 12px;
-      border-radius: 8px;
-    }
-
-    .links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 28px;
-      padding-top: 20px;
-      border-top: 1px solid var(--border);
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      text-decoration: none;
-      font-size: 0.92rem;
-      font-weight: 600;
-      padding: 10px 18px;
-      border-radius: 10px;
-      background: var(--accent);
-      color: #ffffff;
-      transition: opacity 0.2s ease, transform 0.15s ease;
-    }
-
-    .btn:hover {
-      opacity: 0.9;
-      transform: translateY(-1px);
-    }
-
-    footer {
-      margin-top: 24px;
-      font-size: 0.82rem;
-      color: var(--muted);
-      text-align: center;
-    }
-
-    @media (max-width: 480px) {
-      .card {
-        padding: 28px 22px;
-      }
-
-      h1 {
-        font-size: 1.6rem;
-      }
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#008751" />
+  <meta name="description" content="S-OIL 온산공장 생산직 4조 2교대(주주야야비비휴휴) 교대달력 PWA" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="교대달력" />
+  <title>S-OIL 온산공장 교대달력 (4조 2교대)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <main class="card">
-    <span class="badge">Hello, World!</span>
-    <h1>안녕하세요, cutepooh83-sketch입니다.</h1>
-    <p class="subtitle">새로운 것을 배우고 만드는 과정을 즐기는 개발자입니다.</p>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">S-OIL 온산</span>
+        <div class="brand-text">
+          <h1>4조 2교대 교대달력</h1>
+          <p id="patternLabel">주주휴휴야야휴휴 · 8일 주기</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="installBtn" class="icon-btn install-btn hidden" type="button" title="홈 화면에 설치">
+          앱 설치
+        </button>
+        <button id="openHolidayBtn" class="icon-btn" type="button" aria-label="공휴일 관리">
+          공휴일
+        </button>
+        <button id="openSettingsBtn" class="icon-btn" type="button" aria-label="설정 열기">
+          설정
+        </button>
+      </div>
+    </header>
 
-    <section class="section">
-      <h2>소개</h2>
-      <p>
-        반갑습니다! 이 페이지는 Git과 GitHub 연동 연습을 위해 만든 첫 번째 자기소개 웹페이지입니다.
-        앞으로 다양한 프로젝트와 학습 기록을 이곳에 채워나갈 예정입니다.
-      </p>
-    </section>
+    <section class="team-panel" aria-label="근무조 선택 및 오늘의 근무">
+      <div class="team-tabs" role="tablist" aria-label="근무조 선택">
+        <button class="team-tab" data-team="A" type="button" role="tab">A조</button>
+        <button class="team-tab" data-team="B" type="button" role="tab">B조</button>
+        <button class="team-tab" data-team="C" type="button" role="tab">C조</button>
+        <button class="team-tab" data-team="D" type="button" role="tab">D조</button>
+      </div>
 
-    <section class="section">
-      <h2>관심 분야 &amp; 기술</h2>
-      <div class="tags">
-        <span class="tag">HTML / CSS</span>
-        <span class="tag">JavaScript</span>
-        <span class="tag">Git &amp; GitHub</span>
-        <span class="tag">웹 개발</span>
+      <div class="today-card" id="todayCard">
+        <div class="today-main">
+          <span class="today-date" id="todayDateLabel">오늘</span>
+          <div class="today-shift-row">
+            <span class="shift-pill" id="todayShiftBadge">주</span>
+            <strong id="todayShiftTitle">주간 1일차</strong>
+          </div>
+          <p class="today-sub" id="todaySubInfo">내일: -</p>
+        </div>
+        <button id="jumpTodayBtn" class="today-jump-btn" type="button">오늘로 이동</button>
       </div>
     </section>
 
-    <div class="links">
-      <a class="btn" href="card-game.html">
-        카드 짝 맞추기 게임하기
-      </a>
-      <a class="btn" href="https://github.com/cutepooh83-sketch/my-Project" target="_blank" rel="noopener noreferrer">
-        GitHub 저장소 방문하기
-      </a>
-    </div>
+    <section class="calendar-card" aria-label="월간 교대 달력">
+      <div class="month-nav">
+        <button id="prevMonthBtn" class="nav-arrow" type="button" aria-label="이전 달">&lsaquo;</button>
+        <div class="month-title-group">
+          <h2 id="monthTitle">2026년 12월</h2>
+          <p id="monthSummary" class="month-summary">주간 0 · 야간 0 · 휴무(비/휴) 0</p>
+        </div>
+        <button id="nextMonthBtn" class="nav-arrow" type="button" aria-label="다음 달">&rsaquo;</button>
+      </div>
 
-    <footer>
-      &copy; 2026 cutepooh83-sketch. All rights reserved.
+      <div class="legend" aria-label="범례">
+        <span class="legend-item"><i class="dot shift-day">주</i>주간</span>
+        <span class="legend-item"><i class="dot shift-night">야</i>야간</span>
+        <span class="legend-item"><i class="dot shift-off2">휴</i>휴무(오프)</span>
+        <span class="legend-item"><i class="memo-dot"></i>메모</span>
+        <span class="legend-item holiday-legend">빨강: 공휴일</span>
+      </div>
+
+      <div class="weekdays" aria-hidden="true">
+        <span class="sun">일</span>
+        <span>월</span>
+        <span>화</span>
+        <span>수</span>
+        <span>목</span>
+        <span>금</span>
+        <span class="sat">토</span>
+      </div>
+
+      <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="날짜 목록"></div>
+    </section>
+
+    <section class="memo-summary-card" id="memoSummarySection" aria-label="이번 달 메모 요약">
+      <div class="memo-summary-header">
+        <div class="memo-summary-title">
+          <h3>이번 달 메모</h3>
+          <span class="memo-count-badge" id="mainMemoCount">0건</span>
+        </div>
+        <button id="quickAddMemoBtn" class="btn btn-secondary btn-xs" type="button">선택 날짜 메모</button>
+      </div>
+      <ul class="main-memo-list" id="mainMemoList"></ul>
+    </section>
+
+    <footer class="app-footer">
+      <div class="footer-alarm-wrap">
+        <span id="alarmStatusFooter">알람: 미설정</span>
+        <button id="quickMasterAlarmBtn" class="mini-btn" type="button">알람 끄기</button>
+      </div>
+      <button id="pwaGuideBtn" class="text-link" type="button">홈 화면 설치 안내</button>
     </footer>
-  </main>
+  </div>
+
+  <!-- 날짜 상세 및 메모 모달 -->
+  <div class="modal-backdrop hidden" id="dayModal" role="dialog" aria-modal="true" aria-labelledby="dayModalTitle">
+    <div class="sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <h3 id="dayModalTitle">2026년 12월 17일 (목)</h3>
+          <p id="dayModalHoliday" class="modal-holiday hidden"></p>
+        </div>
+        <button class="close-btn" data-close="dayModal" type="button" aria-label="닫기">&times;</button>
+      </div>
+
+      <div class="day-shift-detail">
+        <div class="selected-team-shift">
+          <span class="shift-pill large" id="modalShiftBadge">주</span>
+          <div>
+            <strong id="modalShiftName">A조 · 주간 근무 (1일차)</strong>
+            <p id="modalAlarmInfo" class="muted-small"></p>
+          </div>
+        </div>
+        <div class="all-teams-grid" id="allTeamsGrid"></div>
+      </div>
+
+      <div class="memo-editor">
+        <div class="memo-label-row">
+          <label for="memoInput">날짜 메모 / 코멘트</label>
+          <span id="memoSavedHint" class="saved-hint">자동 저장됨</span>
+        </div>
+        <div class="quick-tags" id="quickTags">
+          <button class="tag-chip" data-tag="연차" type="button">+ 연차</button>
+          <button class="tag-chip" data-tag="특근" type="button">+ 특근</button>
+          <button class="tag-chip" data-tag="대체근무" type="button">+ 대체근무</button>
+          <button class="tag-chip" data-tag="교대" type="button">+ 교대</button>
+          <button class="tag-chip" data-tag="병원" type="button">+ 병원</button>
+        </div>
+        <textarea id="memoInput" rows="4" placeholder="교대 인수인계, 연차, 특근, 개인 일정 등을 입력하세요."></textarea>
+        <div class="sheet-actions">
+          <button id="deleteMemoBtn" class="btn btn-danger" type="button">메모 삭제</button>
+          <button id="saveMemoBtn" class="btn btn-primary" type="button">저장 후 닫기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 설정 모달 (근무표 & 알람) -->
+  <div class="modal-backdrop hidden" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="sheet sheet-tall">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h3 id="settingsModalTitle">근무표 및 알람 설정</h3>
+        <button class="close-btn" data-close="settingsModal" type="button" aria-label="닫기">&times;</button>
+      </div>
+
+      <div class="settings-body">
+        <section class="setting-group">
+          <h4>1. 근무표 기준 설정 (주주휴휴야야휴휴)</h4>
+
+          <div class="field">
+            <label for="settingTeam">내 근무조</label>
+            <select id="settingTeam">
+              <option value="A">A조</option>
+              <option value="B">B조</option>
+              <option value="C">C조</option>
+              <option value="D">D조</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="settingBaseDate">기준일 (A조 첫 주간 근무일 · 주1)</label>
+            <input id="settingBaseDate" type="date" />
+          </div>
+
+          <div class="quick-sync-box">
+            <label for="quickTodayStage">빠른 동기화: 오늘 내 조 근무로 기준일 자동 맞추기</label>
+            <div class="quick-sync-row">
+              <select id="quickTodayStage">
+                <option value="0">오늘 = 주간 1일차 (주1)</option>
+                <option value="1">오늘 = 주간 2일차 (주2)</option>
+                <option value="2">오늘 = 주간오프 1일차 (휴)</option>
+                <option value="3">오늘 = 주간오프 2일차 (휴)</option>
+                <option value="4">오늘 = 야간 1일차 (야1)</option>
+                <option value="5">오늘 = 야간 2일차 (야2)</option>
+                <option value="6">오늘 = 야간오프 1일차 (휴)</option>
+                <option value="7">오늘 = 야간오프 2일차 (휴)</option>
+              </select>
+              <button id="applyQuickSyncBtn" class="btn btn-secondary" type="button">적용</button>
+            </div>
+          </div>
+
+          <div class="offset-grid">
+            <div class="field">
+              <label for="offsetA">A조 시차 (일)</label>
+              <input id="offsetA" type="number" min="0" max="7" />
+            </div>
+            <div class="field">
+              <label for="offsetB">B조 시차 (일)</label>
+              <input id="offsetB" type="number" min="0" max="7" />
+            </div>
+            <div class="field">
+              <label for="offsetC">C조 시차 (일)</label>
+              <input id="offsetC" type="number" min="0" max="7" />
+            </div>
+            <div class="field">
+              <label for="offsetD">D조 시차 (일)</label>
+              <input id="offsetD" type="number" min="0" max="7" />
+            </div>
+          </div>
+          <div class="inline-actions">
+            <button id="resetOffsetsBtn" class="btn btn-ghost" type="button">기본 시차(0·2·4·6) 복원</button>
+          </div>
+        </section>
+
+        <section class="setting-group">
+          <h4>2. 근무별 알람 설정</h4>
+          <div class="alarm-master-row">
+            <label class="switch-label">
+              <input id="alarmMasterEnabled" type="checkbox" />
+              <span>내 근무 알람 켜기/끄기</span>
+            </label>
+            <span id="alarmMasterBadge" class="master-badge">켜짐</span>
+          </div>
+
+          <div class="perm-row">
+            <span id="notifPermStatus">알림 권한: 확인 중</span>
+            <button id="requestNotifBtn" class="btn btn-secondary" type="button">알림 권한 허용</button>
+          </div>
+
+          <div id="alarmCategoriesWrap" class="alarm-categories-wrap">
+            <div class="alarm-category-card">
+              <div class="alarm-category-header">
+                <strong>주간 근무일 알람</strong>
+                <button class="mini-btn add-alarm-btn" data-add-alarm="day" type="button">+ 알람 추가</button>
+              </div>
+              <div id="alarmListDay" class="alarm-item-list"></div>
+            </div>
+
+            <div class="alarm-category-card">
+              <div class="alarm-category-header">
+                <strong>야간 근무일 알람</strong>
+                <button class="mini-btn add-alarm-btn" data-add-alarm="night" type="button">+ 알람 추가</button>
+              </div>
+              <div id="alarmListNight" class="alarm-item-list"></div>
+            </div>
+
+            <div class="alarm-category-card">
+              <div class="alarm-category-header">
+                <strong>휴무일(오프) 알람</strong>
+                <button class="mini-btn add-alarm-btn" data-add-alarm="off" type="button">+ 알람 추가</button>
+              </div>
+              <div id="alarmListOff" class="alarm-item-list"></div>
+            </div>
+          </div>
+
+          <div class="inline-actions">
+            <button id="testAlarmBtn" class="btn btn-secondary" type="button">알림 + 알람 소리 테스트</button>
+          </div>
+          <p class="help-note">
+            근무 유형별로 알람을 여러 개 추가할 수 있습니다. 브라우저 알림과 소리는 앱(또는 브라우저 탭)이 열려 있는 동안 정각에 동작합니다.
+          </p>
+        </section>
+
+        <div class="sheet-actions">
+          <button id="saveSettingsBtn" class="btn btn-primary full-width" type="button">설정 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 공휴일 / 임시공휴일 관리 모달 -->
+  <div class="modal-backdrop hidden" id="holidayModal" role="dialog" aria-modal="true" aria-labelledby="holidayModalTitle">
+    <div class="sheet sheet-tall">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h3 id="holidayModalTitle">공휴일 및 임시공휴일 관리</h3>
+        <button class="close-btn" data-close="holidayModal" type="button" aria-label="닫기">&times;</button>
+      </div>
+
+      <div class="settings-body">
+        <section class="setting-group">
+          <h4>임시공휴일 / 사내 휴일 직접 추가</h4>
+          <div class="holiday-form">
+            <input id="customHolidayDate" type="date" aria-label="공휴일 날짜" />
+            <input id="customHolidayName" type="text" placeholder="예: 임시공휴일, 창립기념일" aria-label="공휴일 이름" />
+            <select id="customHolidayType" aria-label="공휴일 유형">
+              <option value="temporary">임시공휴일</option>
+              <option value="substitute">대체공휴일</option>
+              <option value="statutory">법정공휴일</option>
+            </select>
+            <button id="addCustomHolidayBtn" class="btn btn-primary" type="button">추가</button>
+          </div>
+        </section>
+
+        <section class="setting-group">
+          <h4>외부 공휴일 JSON 불러오기 / 내보내기</h4>
+          <div class="inline-actions wrap">
+            <label class="btn btn-secondary file-btn">
+              JSON 파일 불러오기
+              <input id="importHolidayFile" type="file" accept=".json,application/json" hidden />
+            </label>
+            <button id="exportHolidayBtn" class="btn btn-ghost" type="button">JSON 내보내기</button>
+            <button id="reloadHolidayBtn" class="btn btn-ghost" type="button">기본 holidays.json 다시 읽기</button>
+          </div>
+          <div class="url-import-row">
+            <input id="holidayUrlInput" type="url" placeholder="외부 JSON URL 입력 (예: https://.../holidays.json)" />
+            <button id="fetchHolidayUrlBtn" class="btn btn-secondary" type="button">URL 불러오기</button>
+          </div>
+        </section>
+
+        <section class="setting-group">
+          <h4>사용자 추가 / 수정 공휴일 목록</h4>
+          <ul id="customHolidayList" class="holiday-list"></ul>
+        </section>
+
+        <section class="setting-group">
+          <h4 id="loadedHolidayYearTitle">기본 공휴일 목록</h4>
+          <ul id="baseHolidayList" class="holiday-list compact"></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 알람 울림 알림 모달 -->
+  <div class="modal-backdrop hidden" id="alarmRingModal" role="alertdialog" aria-modal="true" aria-labelledby="alarmRingTitle">
+    <div class="sheet alarm-ring-sheet">
+      <h3 id="alarmRingTitle">근무 알람</h3>
+      <p id="alarmRingMessage">알람 시간입니다.</p>
+      <button id="dismissAlarmBtn" class="btn btn-primary full-width" type="button">알람 끄기</button>
+    </div>
+  </div>
+
+  <!-- 토스트 메시지 -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
 </body>
 </html>
