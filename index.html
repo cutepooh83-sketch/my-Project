@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#008751" />
-  <meta name="description" content="S-OIL 온산공장 생산직 4조 2교대(주주야야비비휴휴) 교대달력 PWA" />
+  <meta name="theme-color" content="#007a49" />
+  <meta name="description" content="S-OIL 온산공장 생산직 4조 2교대(주주휴휴야야휴휴) 교대달력 PWA" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="교대달력" />
@@ -12,6 +12,11 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+  />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -29,79 +34,156 @@
           앱 설치
         </button>
         <button id="openHolidayBtn" class="icon-btn" type="button" aria-label="공휴일 관리">
-          공휴일
+          <svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="3" y="4.5" width="14" height="12.5" rx="2.2" stroke="currentColor" stroke-width="1.7" />
+            <path d="M6.5 2.8V5.6M13.5 2.8V5.6M3 8.5H17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+            <circle cx="10" cy="12.5" r="1.4" fill="currentColor" />
+          </svg>
+          <span>공휴일</span>
         </button>
         <button id="openSettingsBtn" class="icon-btn" type="button" aria-label="설정 열기">
-          설정
+          <svg class="btn-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="2.6" stroke="currentColor" stroke-width="1.7" />
+            <path d="M10 2.8V4.6M10 15.4V17.2M2.8 10H4.6M15.4 10H17.2M4.9 4.9L6.2 6.2M13.8 13.8L15.1 15.1M15.1 4.9L13.8 6.2M6.2 13.8L4.9 15.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+          <span>설정</span>
         </button>
       </div>
     </header>
 
-    <section class="team-panel" aria-label="근무조 선택 및 오늘의 근무">
-      <div class="team-tabs" role="tablist" aria-label="근무조 선택">
-        <button class="team-tab" data-team="A" type="button" role="tab">A조</button>
-        <button class="team-tab" data-team="B" type="button" role="tab">B조</button>
-        <button class="team-tab" data-team="C" type="button" role="tab">C조</button>
-        <button class="team-tab" data-team="D" type="button" role="tab">D조</button>
-      </div>
+    <main class="main-content">
+      <section class="team-panel" aria-label="근무조 선택 및 오늘의 근무">
+        <div class="team-tabs" role="tablist" aria-label="근무조 선택">
+          <button class="team-tab" data-team="A" type="button" role="tab">
+            <span class="team-tab-name">A조</span>
+            <span class="tab-shift-mini" data-team-mini="A">-</span>
+          </button>
+          <button class="team-tab" data-team="B" type="button" role="tab">
+            <span class="team-tab-name">B조</span>
+            <span class="tab-shift-mini" data-team-mini="B">-</span>
+          </button>
+          <button class="team-tab" data-team="C" type="button" role="tab">
+            <span class="team-tab-name">C조</span>
+            <span class="tab-shift-mini" data-team-mini="C">-</span>
+          </button>
+          <button class="team-tab" data-team="D" type="button" role="tab">
+            <span class="team-tab-name">D조</span>
+            <span class="tab-shift-mini" data-team-mini="D">-</span>
+          </button>
+        </div>
 
-      <div class="today-card" id="todayCard">
-        <div class="today-main">
-          <span class="today-date" id="todayDateLabel">오늘</span>
-          <div class="today-shift-row">
-            <span class="shift-pill" id="todayShiftBadge">주</span>
-            <strong id="todayShiftTitle">주간 1일차</strong>
+        <div class="today-card" id="todayCard">
+          <div class="today-header-row">
+            <div class="today-main">
+              <span class="today-date" id="todayDateLabel">오늘</span>
+              <div class="today-shift-row">
+                <span class="shift-pill medium" id="todayShiftBadge">주1</span>
+                <strong id="todayShiftTitle">주간 1일차</strong>
+              </div>
+              <p class="today-sub" id="todaySubInfo">내일: -</p>
+            </div>
+            <button id="jumpTodayBtn" class="today-jump-btn" type="button">오늘로 이동</button>
           </div>
-          <p class="today-sub" id="todaySubInfo">내일: -</p>
+          <div class="upcoming-strip" id="upcomingStrip" aria-label="향후 5일 근무 미리보기"></div>
         </div>
-        <button id="jumpTodayBtn" class="today-jump-btn" type="button">오늘로 이동</button>
-      </div>
-    </section>
+      </section>
 
-    <section class="calendar-card" aria-label="월간 교대 달력">
-      <div class="month-nav">
-        <button id="prevMonthBtn" class="nav-arrow" type="button" aria-label="이전 달">&lsaquo;</button>
-        <div class="month-title-group">
-          <h2 id="monthTitle">2026년 12월</h2>
-          <p id="monthSummary" class="month-summary">주간 0 · 야간 0 · 휴무(비/휴) 0</p>
+      <section class="calendar-card" aria-label="월간 교대 달력">
+        <div class="month-nav">
+          <button id="prevMonthBtn" class="nav-arrow" type="button" aria-label="이전 달">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M12.2 4.8L7 10L12.2 15.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+
+          <div class="month-title-group">
+            <button
+              id="monthPickerTrigger"
+              class="month-picker-trigger"
+              type="button"
+              aria-expanded="false"
+              aria-controls="monthPickerPanel"
+              title="연도·월 빠르게 이동"
+            >
+              <h2 id="monthTitle">2026년 12월</h2>
+              <svg class="picker-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path d="M4 6L8 10L12 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </button>
+          </div>
+
+          <button id="nextMonthBtn" class="nav-arrow" type="button" aria-label="다음 달">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M7.8 4.8L13 10L7.8 15.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
         </div>
-        <button id="nextMonthBtn" class="nav-arrow" type="button" aria-label="다음 달">&rsaquo;</button>
-      </div>
 
-      <div class="legend" aria-label="범례">
-        <span class="legend-item"><i class="dot shift-day">주</i>주간</span>
-        <span class="legend-item"><i class="dot shift-night">야</i>야간</span>
-        <span class="legend-item"><i class="dot shift-off2">휴</i>휴무(오프)</span>
-        <span class="legend-item"><i class="memo-dot"></i>메모</span>
-        <span class="legend-item holiday-legend">빨강: 공휴일</span>
-      </div>
-
-      <div class="weekdays" aria-hidden="true">
-        <span class="sun">일</span>
-        <span>월</span>
-        <span>화</span>
-        <span>수</span>
-        <span>목</span>
-        <span>금</span>
-        <span class="sat">토</span>
-      </div>
-
-      <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="날짜 목록"></div>
-    </section>
-
-    <section class="memo-summary-card" id="memoSummarySection" aria-label="이번 달 메모 요약">
-      <div class="memo-summary-header">
-        <div class="memo-summary-title">
-          <h3>이번 달 메모</h3>
-          <span class="memo-count-badge" id="mainMemoCount">0건</span>
+        <!-- 연/월 빠른 선택 패널 -->
+        <div id="monthPickerPanel" class="month-picker-panel hidden" aria-label="연도와 월 빠른 선택">
+          <div class="picker-year-row">
+            <button id="pickerPrevYearBtn" class="picker-year-btn" type="button" aria-label="이전 연도">&lsaquo;</button>
+            <strong id="pickerYearLabel">2026년</strong>
+            <button id="pickerNextYearBtn" class="picker-year-btn" type="button" aria-label="다음 연도">&rsaquo;</button>
+          </div>
+          <div id="pickerMonthGrid" class="picker-month-grid"></div>
         </div>
-        <button id="quickAddMemoBtn" class="btn btn-secondary btn-xs" type="button">선택 날짜 메모</button>
-      </div>
-      <ul class="main-memo-list" id="mainMemoList"></ul>
-    </section>
+
+        <div class="calendar-toolbar">
+          <div id="monthSummary" class="month-summary-pills" aria-live="polite">
+            <span class="summary-chip">주간 0일</span>
+            <span class="summary-chip">야간 0일</span>
+            <span class="summary-chip">휴무 0일</span>
+          </div>
+          <div class="view-mode-switch" role="group" aria-label="달력 표시 방식">
+            <button id="viewModeMyBtn" class="view-mode-btn active" data-view-mode="my" type="button">내 조</button>
+            <button id="viewModeAllBtn" class="view-mode-btn" data-view-mode="all" type="button">전체 조</button>
+          </div>
+        </div>
+
+        <div class="legend" id="shiftLegend" aria-label="근무 범례 및 필터">
+          <button class="legend-filter" data-filter="day" type="button" aria-pressed="false">
+            <i class="dot shift-day">주</i><span>주간</span>
+          </button>
+          <button class="legend-filter" data-filter="night" type="button" aria-pressed="false">
+            <i class="dot shift-night">야</i><span>야간</span>
+          </button>
+          <button class="legend-filter" data-filter="off" type="button" aria-pressed="false">
+            <i class="dot shift-off2">휴</i><span>휴무</span>
+          </button>
+          <span class="legend-divider" aria-hidden="true"></span>
+          <span class="legend-item"><i class="memo-dot"></i>메모</span>
+          <span class="legend-item holiday-legend">공휴일</span>
+        </div>
+
+        <div class="weekdays" aria-hidden="true">
+          <span class="sun">일</span>
+          <span>월</span>
+          <span>화</span>
+          <span>수</span>
+          <span>목</span>
+          <span>금</span>
+          <span class="sat">토</span>
+        </div>
+
+        <div class="calendar-grid" id="calendarGrid" role="grid" aria-label="날짜 목록"></div>
+      </section>
+
+      <section class="memo-summary-card" id="memoSummarySection" aria-label="이번 달 메모 요약">
+        <div class="memo-summary-header">
+          <div class="memo-summary-title">
+            <h3>이번 달 메모</h3>
+            <span class="memo-count-badge" id="mainMemoCount">0건</span>
+          </div>
+          <button id="quickAddMemoBtn" class="btn btn-secondary btn-xs" type="button">선택 날짜 메모</button>
+        </div>
+        <ul class="main-memo-list" id="mainMemoList"></ul>
+      </section>
+    </main>
 
     <footer class="app-footer">
       <div class="footer-alarm-wrap">
+        <span class="footer-alarm-dot" id="alarmStatusDot" aria-hidden="true"></span>
         <span id="alarmStatusFooter">알람: 미설정</span>
         <button id="quickMasterAlarmBtn" class="mini-btn" type="button">알람 끄기</button>
       </div>
@@ -115,7 +197,7 @@
       <div class="sheet-handle" aria-hidden="true"></div>
       <div class="sheet-header">
         <div>
-          <h3 id="dayModalTitle">2026년 12월 17일 (목)</h3>
+          <h3 id="dayModalTitle">2026년 12월 18일 (금)</h3>
           <p id="dayModalHoliday" class="modal-holiday hidden"></p>
         </div>
         <button class="close-btn" data-close="dayModal" type="button" aria-label="닫기">&times;</button>
@@ -123,7 +205,7 @@
 
       <div class="day-shift-detail">
         <div class="selected-team-shift">
-          <span class="shift-pill large" id="modalShiftBadge">주</span>
+          <span class="shift-pill large" id="modalShiftBadge">주1</span>
           <div>
             <strong id="modalShiftName">A조 · 주간 근무 (1일차)</strong>
             <p id="modalAlarmInfo" class="muted-small"></p>

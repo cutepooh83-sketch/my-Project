@@ -3,7 +3,8 @@ const STORAGE_KEYS = {
   MEMOS: "soil_shift_memos_v1",
   CUSTOM_HOLIDAYS: "soil_shift_custom_holidays_v1",
   IMPORTED_HOLIDAYS: "soil_shift_imported_holidays_v1",
-  LAST_ALARM: "soil_shift_last_alarm_v1"
+  LAST_ALARM: "soil_shift_last_alarm_v1",
+  VIEW_MODE: "soil_shift_view_mode_v1"
 };
 
 const TEAMS = ["A", "B", "C", "D"];
@@ -12,14 +13,14 @@ const WEEKDAY_NAMES = ["일", "월", "화", "수", "목", "금", "토"];
 
 // 주주휴휴야야휴휴 8일 주기
 const SHIFT_CYCLE = [
-  { code: "주", name: "주간 근무", detail: "주간 1일차", category: "day", css: "shift-day" },
-  { code: "주", name: "주간 근무", detail: "주간 2일차", category: "day", css: "shift-day" },
-  { code: "휴", name: "주간오프", detail: "주간오프 1일차 (휴무)", category: "off", css: "shift-off2" },
-  { code: "휴", name: "주간오프", detail: "주간오프 2일차 (휴무)", category: "off", css: "shift-off2" },
-  { code: "야", name: "야간 근무", detail: "야간 1일차", category: "night", css: "shift-night" },
-  { code: "야", name: "야간 근무", detail: "야간 2일차", category: "night", css: "shift-night" },
-  { code: "휴", name: "야간오프", detail: "야간오프 1일차 (휴무)", category: "off", css: "shift-off2" },
-  { code: "휴", name: "야간오프", detail: "야간오프 2일차 (휴무)", category: "off", css: "shift-off2" }
+  { code: "주", shortLabel: "주1", name: "주간 근무", detail: "주간 1일차", category: "day", css: "shift-day" },
+  { code: "주", shortLabel: "주2", name: "주간 근무", detail: "주간 2일차", category: "day", css: "shift-day" },
+  { code: "휴", shortLabel: "휴", name: "주간오프", detail: "주간오프 1일차 (휴무)", category: "off", css: "shift-off2" },
+  { code: "휴", shortLabel: "휴", name: "주간오프", detail: "주간오프 2일차 (휴무)", category: "off", css: "shift-off2" },
+  { code: "야", shortLabel: "야1", name: "야간 근무", detail: "야간 1일차", category: "night", css: "shift-night" },
+  { code: "야", shortLabel: "야2", name: "야간 근무", detail: "야간 2일차", category: "night", css: "shift-night" },
+  { code: "휴", shortLabel: "휴", name: "야간오프", detail: "야간오프 1일차 (휴무)", category: "off", css: "shift-off2" },
+  { code: "휴", shortLabel: "휴", name: "야간오프", detail: "야간오프 2일차 (휴무)", category: "off", css: "shift-off2" }
 ];
 
 const HOLIDAY_TYPE_LABELS = {
@@ -43,6 +44,15 @@ const DEFAULT_SETTINGS = {
   alarms: structuredClone(DEFAULT_ALARMS)
 };
 
+function loadViewMode() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEYS.VIEW_MODE);
+    return saved === "all" ? "all" : "my";
+  } catch {
+    return "my";
+  }
+}
+
 const state = {
   settings: loadSettings(),
   memos: loadJson(STORAGE_KEYS.MEMOS, {}),
@@ -50,6 +60,10 @@ const state = {
   customHolidays: loadJson(STORAGE_KEYS.CUSTOM_HOLIDAYS, []),
   viewYear: new Date().getFullYear(),
   viewMonth: new Date().getMonth(), // 0-11
+  pickerYear: new Date().getFullYear(),
+  isMonthPickerOpen: false,
+  viewMode: loadViewMode(), // "my" | "all"
+  activeFilter: null, // "day" | "night" | "off" | null
   selectedDateStr: formatDateStr(new Date()),
   editingHolidayIndex: -1,
   draftAlarms: null,
@@ -64,15 +78,25 @@ const els = {
   todayShiftBadge: document.getElementById("todayShiftBadge"),
   todayShiftTitle: document.getElementById("todayShiftTitle"),
   todaySubInfo: document.getElementById("todaySubInfo"),
+  upcomingStrip: document.getElementById("upcomingStrip"),
   jumpTodayBtn: document.getElementById("jumpTodayBtn"),
   prevMonthBtn: document.getElementById("prevMonthBtn"),
   nextMonthBtn: document.getElementById("nextMonthBtn"),
   monthTitle: document.getElementById("monthTitle"),
+  monthPickerTrigger: document.getElementById("monthPickerTrigger"),
+  monthPickerPanel: document.getElementById("monthPickerPanel"),
+  pickerPrevYearBtn: document.getElementById("pickerPrevYearBtn"),
+  pickerNextYearBtn: document.getElementById("pickerNextYearBtn"),
+  pickerYearLabel: document.getElementById("pickerYearLabel"),
+  pickerMonthGrid: document.getElementById("pickerMonthGrid"),
   monthSummary: document.getElementById("monthSummary"),
+  viewModeBtns: document.querySelectorAll(".view-mode-btn"),
+  legendFilterBtns: document.querySelectorAll(".legend-filter"),
   calendarGrid: document.getElementById("calendarGrid"),
   mainMemoCount: document.getElementById("mainMemoCount"),
   mainMemoList: document.getElementById("mainMemoList"),
   quickAddMemoBtn: document.getElementById("quickAddMemoBtn"),
+  alarmStatusDot: document.getElementById("alarmStatusDot"),
   alarmStatusFooter: document.getElementById("alarmStatusFooter"),
   quickMasterAlarmBtn: document.getElementById("quickMasterAlarmBtn"),
   installBtn: document.getElementById("installBtn"),
@@ -281,18 +305,29 @@ function getHolidayMap() {
 }
 
 function renderTeamTabs() {
+  const todayStr = formatDateStr(new Date());
   els.teamTabs.forEach((btn) => {
-    const isActive = btn.dataset.team === state.settings.team;
+    const team = btn.dataset.team;
+    const isActive = team === state.settings.team;
     btn.classList.toggle("active", isActive);
     btn.setAttribute("aria-selected", String(isActive));
+
+    const miniEl = btn.querySelector("[data-team-mini]");
+    if (miniEl) {
+      const shift = getShiftInfo(todayStr, team);
+      miniEl.textContent = shift.shortLabel;
+      miniEl.className = `tab-shift-mini ${shift.css}`;
+    }
   });
 }
 
 function renderTodayCard() {
   const todayStr = formatDateStr(new Date());
   const tomorrowStr = addDaysToDateStr(todayStr, 1);
+  const dayAfterStr = addDaysToDateStr(todayStr, 2);
   const todayShift = getShiftInfo(todayStr);
   const tomorrowShift = getShiftInfo(tomorrowStr);
+  const dayAfterShift = getShiftInfo(dayAfterStr);
   const holidayMap = getHolidayMap();
   const todayHoliday = holidayMap.get(todayStr);
 
@@ -300,10 +335,154 @@ function renderTodayCard() {
     ? `${getKoreanDateLabel(todayStr)} · ${todayHoliday.name}`
     : getKoreanDateLabel(todayStr);
 
-  els.todayShiftBadge.textContent = todayShift.code;
-  els.todayShiftBadge.className = `shift-pill ${todayShift.css}`;
+  els.todayShiftBadge.textContent = todayShift.shortLabel;
+  els.todayShiftBadge.className = `shift-pill medium ${todayShift.css}`;
   els.todayShiftTitle.textContent = `${state.settings.team}조 · ${todayShift.detail}`;
-  els.todaySubInfo.textContent = `내일: ${tomorrowShift.detail}`;
+  els.todaySubInfo.textContent = `내일: ${tomorrowShift.detail} · 모레: ${dayAfterShift.shortLabel}`;
+
+  // 향후 5일 미리보기 스트립
+  if (els.upcomingStrip) {
+    els.upcomingStrip.innerHTML = "";
+    const relativeLabels = ["오늘", "내일", "모레"];
+
+    for (let offset = 0; offset < 5; offset++) {
+      const targetStr = addDaysToDateStr(todayStr, offset);
+      const { m, d } = parseDateParts(targetStr);
+      const dt = new Date(parseDateParts(targetStr).y, m - 1, d);
+      const weekdayIdx = dt.getDay();
+      const weekdayName = WEEKDAY_NAMES[weekdayIdx];
+      const shift = getShiftInfo(targetStr);
+      const holiday = holidayMap.get(targetStr);
+
+      const itemBtn = document.createElement("button");
+      itemBtn.type = "button";
+      itemBtn.className = "upcoming-item";
+      if (offset === 0) itemBtn.classList.add("is-today");
+
+      const dayLabel = document.createElement("span");
+      dayLabel.className = "upcoming-day";
+      if (weekdayIdx === 0 || holiday) dayLabel.classList.add("is-sun");
+      else if (weekdayIdx === 6) dayLabel.classList.add("is-sat");
+      dayLabel.textContent = offset < relativeLabels.length
+        ? `${relativeLabels[offset]}(${weekdayName})`
+        : `${m}/${d}(${weekdayName})`;
+
+      const badge = document.createElement("span");
+      badge.className = `shift-pill ${shift.css}`;
+      badge.textContent = shift.shortLabel;
+
+      itemBtn.appendChild(dayLabel);
+      itemBtn.appendChild(badge);
+      itemBtn.setAttribute(
+        "aria-label",
+        `${getKoreanDateLabel(targetStr)} ${state.settings.team}조 ${shift.detail}`
+      );
+      itemBtn.addEventListener("click", () => {
+        const parts = parseDateParts(targetStr);
+        state.viewYear = parts.y;
+        state.viewMonth = parts.m - 1;
+        openDayModal(targetStr);
+      });
+      els.upcomingStrip.appendChild(itemBtn);
+    }
+  }
+}
+
+function renderMonthPicker() {
+  if (!els.monthPickerPanel) return;
+  els.monthPickerTrigger.setAttribute("aria-expanded", String(state.isMonthPickerOpen));
+  els.monthPickerPanel.classList.toggle("hidden", !state.isMonthPickerOpen);
+  if (!state.isMonthPickerOpen) return;
+
+  els.pickerYearLabel.textContent = `${state.pickerYear}년`;
+  els.pickerMonthGrid.innerHTML = "";
+
+  const now = new Date();
+  const realYear = now.getFullYear();
+  const realMonth = now.getMonth();
+
+  for (let m = 0; m < 12; m++) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "picker-month-btn";
+    btn.textContent = `${m + 1}월`;
+    if (state.pickerYear === state.viewYear && m === state.viewMonth) {
+      btn.classList.add("active");
+    }
+    if (state.pickerYear === realYear && m === realMonth) {
+      btn.classList.add("is-current-month");
+    }
+    btn.addEventListener("click", () => {
+      state.viewYear = state.pickerYear;
+      state.viewMonth = m;
+      state.isMonthPickerOpen = false;
+      renderMonthPicker();
+      renderCalendar();
+    });
+    els.pickerMonthGrid.appendChild(btn);
+  }
+}
+
+function renderViewModeAndFilters() {
+  els.viewModeBtns.forEach((btn) => {
+    const active = btn.dataset.viewMode === state.viewMode;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+
+  els.legendFilterBtns.forEach((btn) => {
+    const active = btn.dataset.filter === state.activeFilter;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function renderMonthSummaryPills(dayCount, nightCount, offCount, holidayCount) {
+  els.monthSummary.innerHTML = "";
+
+  const items = [
+    { text: `${state.settings.team}조`, cls: "" },
+    { text: `주간 ${dayCount}일`, cls: "day" },
+    { text: `야간 ${nightCount}일`, cls: "night" },
+    { text: `휴무 ${offCount}일`, cls: "off" }
+  ];
+  if (holidayCount > 0) {
+    items.push({ text: `공휴일 ${holidayCount}일`, cls: "" });
+  }
+
+  items.forEach(({ text, cls }) => {
+    const chip = document.createElement("span");
+    chip.className = cls ? `summary-chip ${cls}` : "summary-chip";
+    chip.textContent = text;
+    els.monthSummary.appendChild(chip);
+  });
+}
+
+function buildAllTeamsCellContent(dateStr) {
+  const stack = document.createElement("div");
+  stack.className = "all-teams-cell-stack";
+
+  const dayTeams = [];
+  const nightTeams = [];
+  TEAMS.forEach((t) => {
+    const tShift = getShiftInfo(dateStr, t);
+    if (tShift.category === "day") dayTeams.push(t);
+    else if (tShift.category === "night") nightTeams.push(t);
+  });
+
+  const dayRow = document.createElement("span");
+  dayRow.className = "team-coverage-row shift-day";
+  if (dayTeams.includes(state.settings.team)) dayRow.classList.add("is-my-team");
+  dayRow.textContent = `주 ${dayTeams.join(",") || "-"}`;
+
+  const nightRow = document.createElement("span");
+  nightRow.className = "team-coverage-row shift-night";
+  if (nightTeams.includes(state.settings.team)) nightRow.classList.add("is-my-team");
+  nightRow.textContent = `야 ${nightTeams.join(",") || "-"}`;
+
+  stack.appendChild(dayRow);
+  stack.appendChild(nightRow);
+  return stack;
 }
 
 function renderCalendar() {
@@ -324,6 +503,7 @@ function renderCalendar() {
   let dayCount = 0;
   let nightCount = 0;
   let offCount = 0;
+  let holidayCount = 0;
 
   for (let i = 0; i < totalCells; i++) {
     let cellYear = year;
@@ -361,6 +541,7 @@ function renderCalendar() {
       if (shift.category === "day") dayCount += 1;
       else if (shift.category === "night") nightCount += 1;
       else offCount += 1;
+      if (holiday) holidayCount += 1;
     }
 
     const cell = document.createElement("button");
@@ -372,6 +553,14 @@ function renderCalendar() {
     if (weekday === 0) cell.classList.add("is-sun");
     if (weekday === 6) cell.classList.add("is-sat");
     if (holiday) cell.classList.add("is-holiday");
+
+    if (state.activeFilter && !isOtherMonth) {
+      if (shift.category === state.activeFilter) {
+        cell.classList.add("is-filtered-match");
+      } else {
+        cell.classList.add("is-filtered-dim");
+      }
+    }
 
     const topRow = document.createElement("div");
     topRow.className = "day-top";
@@ -388,12 +577,16 @@ function renderCalendar() {
       topRow.appendChild(memoDot);
     }
 
-    const badge = document.createElement("span");
-    badge.className = `shift-pill ${shift.css}`;
-    badge.textContent = shift.code;
-
     cell.appendChild(topRow);
-    cell.appendChild(badge);
+
+    if (state.viewMode === "all") {
+      cell.appendChild(buildAllTeamsCellContent(dateStr));
+    } else {
+      const badge = document.createElement("span");
+      badge.className = `shift-pill ${shift.css}`;
+      badge.textContent = shift.shortLabel;
+      cell.appendChild(badge);
+    }
 
     if (holiday) {
       const holidayEl = document.createElement("span");
@@ -403,7 +596,7 @@ function renderCalendar() {
       cell.appendChild(holidayEl);
     }
 
-    if (hasMemo) {
+    if (hasMemo && state.viewMode !== "all") {
       const memoText = state.memos[dateStr].trim().replace(/\s+/g, " ");
       const memoPreviewEl = document.createElement("span");
       memoPreviewEl.className = "cell-memo-preview";
@@ -414,14 +607,20 @@ function renderCalendar() {
 
     cell.setAttribute(
       "aria-label",
-      `${getKoreanDateLabel(dateStr)} ${shift.detail}${holiday ? `, ${holiday.name}` : ""}${hasMemo ? ", 메모 있음" : ""}`
+      `${getKoreanDateLabel(dateStr)} ${state.settings.team}조 ${shift.detail}${holiday ? `, ${holiday.name}` : ""}${hasMemo ? ", 메모 있음" : ""}`
     );
 
-    cell.addEventListener("click", () => openDayModal(dateStr));
+    cell.addEventListener("click", () => {
+      if (isOtherMonth) {
+        state.viewYear = cellYear;
+        state.viewMonth = cellMonth;
+      }
+      openDayModal(dateStr);
+    });
     els.calendarGrid.appendChild(cell);
   }
 
-  els.monthSummary.textContent = `${state.settings.team}조 · 주간 ${dayCount}일 · 야간 ${nightCount}일 · 휴무 ${offCount}일`;
+  renderMonthSummaryPills(dayCount, nightCount, offCount, holidayCount);
   renderMainMemoSummary();
 }
 
@@ -452,14 +651,26 @@ function renderMainMemoSummary() {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "main-memo-item";
-    btn.innerHTML = `
-      <div class="main-memo-left">
-        <span class="shift-pill ${shift.css}">${shift.code}</span>
-        <span class="main-memo-date">${m}/${d}(${weekday})</span>
-        <span class="main-memo-text"></span>
-      </div>
-    `;
-    btn.querySelector(".main-memo-text").textContent = text.trim().replace(/\s+/g, " ");
+
+    const left = document.createElement("div");
+    left.className = "main-memo-left";
+
+    const pill = document.createElement("span");
+    pill.className = `shift-pill ${shift.css}`;
+    pill.textContent = shift.shortLabel;
+
+    const dateEl = document.createElement("span");
+    dateEl.className = "main-memo-date";
+    dateEl.textContent = `${m}/${d}(${weekday})`;
+
+    const textEl = document.createElement("span");
+    textEl.className = "main-memo-text";
+    textEl.textContent = text.trim().replace(/\s+/g, " ");
+
+    left.appendChild(pill);
+    left.appendChild(dateEl);
+    left.appendChild(textEl);
+    btn.appendChild(left);
     btn.addEventListener("click", () => openDayModal(dateStr));
     li.appendChild(btn);
     els.mainMemoList.appendChild(li);
@@ -475,9 +686,11 @@ function renderAlarmFooter() {
   if (!alarms.masterEnabled) {
     els.alarmStatusFooter.textContent = "내 근무 알람: 꺼짐";
     els.quickMasterAlarmBtn.textContent = "알람 켜기";
+    if (els.alarmStatusDot) els.alarmStatusDot.classList.add("off");
     return;
   }
 
+  if (els.alarmStatusDot) els.alarmStatusDot.classList.remove("off");
   els.quickMasterAlarmBtn.textContent = "알람 끄기";
   const parts = [];
   if (dayActive.length) parts.push(`주간 ${dayActive.length}개`);
@@ -489,6 +702,8 @@ function renderAlarmFooter() {
 function renderAll() {
   renderTeamTabs();
   renderTodayCard();
+  renderViewModeAndFilters();
+  renderMonthPicker();
   renderCalendar();
   renderAlarmFooter();
 }
@@ -516,7 +731,7 @@ function openDayModal(dateStr) {
     els.dayModalHoliday.classList.add("hidden");
   }
 
-  els.modalShiftBadge.textContent = shift.code;
+  els.modalShiftBadge.textContent = shift.shortLabel;
   els.modalShiftBadge.className = `shift-pill large ${shift.css}`;
   els.modalShiftName.textContent = `${state.settings.team}조 · ${shift.detail}`;
 
@@ -537,7 +752,17 @@ function openDayModal(dateStr) {
     const tShift = getShiftInfo(dateStr, t);
     const box = document.createElement("div");
     box.className = "team-mini";
-    box.innerHTML = `<strong>${t}조</strong><span class="shift-pill ${tShift.css}">${tShift.code}</span>`;
+    if (t === state.settings.team) box.classList.add("is-selected-team");
+
+    const title = document.createElement("strong");
+    title.textContent = `${t}조`;
+
+    const badge = document.createElement("span");
+    badge.className = `shift-pill ${tShift.css}`;
+    badge.textContent = tShift.shortLabel;
+
+    box.appendChild(title);
+    box.appendChild(badge);
     els.allTeamsGrid.appendChild(box);
   });
 
@@ -668,6 +893,21 @@ function updateNotifPermissionUI() {
   }
 }
 
+function createHolidayMetaEl(name, date, typeLabel) {
+  const meta = document.createElement("div");
+  meta.className = "holiday-item-meta";
+
+  const strong = document.createElement("strong");
+  strong.textContent = name;
+
+  const small = document.createElement("small");
+  small.textContent = `${date} · ${typeLabel}`;
+
+  meta.appendChild(strong);
+  meta.appendChild(small);
+  return meta;
+}
+
 function renderHolidayManagerLists() {
   els.customHolidayList.innerHTML = "";
   const sortedCustom = [...state.customHolidays]
@@ -684,9 +924,11 @@ function renderHolidayManagerLists() {
       const li = document.createElement("li");
       li.className = "holiday-item";
 
-      const meta = document.createElement("div");
-      meta.className = "holiday-item-meta";
-      meta.innerHTML = `<strong>${item.name}</strong><small>${item.date} · ${HOLIDAY_TYPE_LABELS[item.type] || "임시공휴일"}</small>`;
+      const meta = createHolidayMetaEl(
+        item.name,
+        item.date,
+        HOLIDAY_TYPE_LABELS[item.type] || "임시공휴일"
+      );
 
       const btns = document.createElement("div");
       btns.className = "mini-btn-group";
@@ -740,7 +982,7 @@ function renderHolidayManagerLists() {
     yearHolidays.forEach((h) => {
       const li = document.createElement("li");
       li.className = "holiday-item";
-      li.innerHTML = `<div class="holiday-item-meta"><strong>${h.name}</strong><small>${h.date} · ${HOLIDAY_TYPE_LABELS[h.type] || "공휴일"}</small></div>`;
+      li.appendChild(createHolidayMetaEl(h.name, h.date, HOLIDAY_TYPE_LABELS[h.type] || "공휴일"));
       els.baseHolidayList.appendChild(li);
     });
   }
@@ -857,6 +1099,26 @@ function showToast(msg) {
   }, 2600);
 }
 
+function navigateMonth(delta) {
+  state.viewMonth += delta;
+  if (state.viewMonth < 0) {
+    state.viewMonth = 11;
+    state.viewYear -= 1;
+  } else if (state.viewMonth > 11) {
+    state.viewMonth = 0;
+    state.viewYear += 1;
+  }
+  state.pickerYear = state.viewYear;
+  renderMonthPicker();
+  renderCalendar();
+}
+
+function isAnyModalOpen() {
+  return [els.dayModal, els.settingsModal, els.holidayModal, els.alarmRingModal].some(
+    (m) => !m.classList.contains("hidden")
+  );
+}
+
 function bindEvents() {
   // 근무조 빠른 전환
   els.teamTabs.forEach((btn) => {
@@ -868,30 +1130,124 @@ function bindEvents() {
   });
 
   // 월 이동 및 오늘로 이동
-  els.prevMonthBtn.addEventListener("click", () => {
-    state.viewMonth -= 1;
-    if (state.viewMonth < 0) {
-      state.viewMonth = 11;
-      state.viewYear -= 1;
-    }
-    renderCalendar();
-  });
-
-  els.nextMonthBtn.addEventListener("click", () => {
-    state.viewMonth += 1;
-    if (state.viewMonth > 11) {
-      state.viewMonth = 0;
-      state.viewYear += 1;
-    }
-    renderCalendar();
-  });
+  els.prevMonthBtn.addEventListener("click", () => navigateMonth(-1));
+  els.nextMonthBtn.addEventListener("click", () => navigateMonth(1));
 
   els.jumpTodayBtn.addEventListener("click", () => {
     const now = new Date();
     state.viewYear = now.getFullYear();
     state.viewMonth = now.getMonth();
+    state.pickerYear = now.getFullYear();
     state.selectedDateStr = formatDateStr(now);
+    state.isMonthPickerOpen = false;
+    renderMonthPicker();
     renderCalendar();
+  });
+
+  // 연/월 빠른 선택 패널
+  els.monthPickerTrigger.addEventListener("click", () => {
+    state.isMonthPickerOpen = !state.isMonthPickerOpen;
+    if (state.isMonthPickerOpen) {
+      state.pickerYear = state.viewYear;
+    }
+    renderMonthPicker();
+  });
+
+  els.pickerPrevYearBtn.addEventListener("click", () => {
+    state.pickerYear -= 1;
+    renderMonthPicker();
+  });
+
+  els.pickerNextYearBtn.addEventListener("click", () => {
+    state.pickerYear += 1;
+    renderMonthPicker();
+  });
+
+  // 내 조 / 전체 조 보기 전환
+  els.viewModeBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextMode = btn.dataset.viewMode === "all" ? "all" : "my";
+      if (state.viewMode === nextMode) return;
+      state.viewMode = nextMode;
+      try {
+        localStorage.setItem(STORAGE_KEYS.VIEW_MODE, nextMode);
+      } catch {
+        // Ignore storage errors
+      }
+      renderViewModeAndFilters();
+      renderCalendar();
+    });
+  });
+
+  // 범례 근무 필터 토글
+  els.legendFilterBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.filter;
+      state.activeFilter = state.activeFilter === target ? null : target;
+      renderViewModeAndFilters();
+      renderCalendar();
+    });
+  });
+
+  // 모바일 달력 좌우 스와이프 월 이동
+  let touchStartX = 0;
+  let touchStartY = 0;
+  els.calendarGrid.addEventListener(
+    "touchstart",
+    (event) => {
+      if (event.touches.length !== 1) return;
+      touchStartX = event.touches[0].clientX;
+      touchStartY = event.touches[0].clientY;
+    },
+    { passive: true }
+  );
+
+  els.calendarGrid.addEventListener(
+    "touchend",
+    (event) => {
+      if (event.changedTouches.length !== 1) return;
+      const dx = event.changedTouches[0].clientX - touchStartX;
+      const dy = event.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 52 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        navigateMonth(dx < 0 ? 1 : -1);
+      }
+    },
+    { passive: true }
+  );
+
+  // 키보드 단축키 (ESC 모달/패널 닫기, 좌우 화살표 월 이동)
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      if (!els.alarmRingModal.classList.contains("hidden")) {
+        stopAlarmTone();
+        closeModal(els.alarmRingModal);
+        return;
+      }
+      [els.dayModal, els.settingsModal, els.holidayModal].forEach((m) => {
+        if (!m.classList.contains("hidden")) closeModal(m);
+      });
+      if (state.isMonthPickerOpen) {
+        state.isMonthPickerOpen = false;
+        renderMonthPicker();
+      }
+      return;
+    }
+
+    const activeTag = document.activeElement?.tagName;
+    if (
+      isAnyModalOpen() ||
+      activeTag === "INPUT" ||
+      activeTag === "TEXTAREA" ||
+      activeTag === "SELECT"
+    ) {
+      return;
+    }
+
+    if (event.key === "ArrowLeft") {
+      navigateMonth(-1);
+    } else if (event.key === "ArrowRight") {
+      navigateMonth(1);
+    }
   });
 
   // 모달 닫기
