@@ -1,4 +1,4 @@
-const CACHE_NAME = "soil-shift-calendar-v4";
+const CACHE_NAME = "soil-shift-calendar-v5";
 const APP_SHELL = [
   "./",
   "./index.html",

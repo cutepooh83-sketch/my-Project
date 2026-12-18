@@ -1,13 +1,13 @@
 {
   "name": "S-OIL 온산공장 교대달력",
   "short_name": "교대달력",
-  "description": "S-OIL 온산공장 생산직 4조 2교대(주주야야비비휴휴) 근무표 및 공휴일·메모·알람 관리 PWA",
+  "description": "S-OIL 온산공장 생산직 4조 2교대(주주휴휴야야휴휴) 근무표 및 공휴일·메모·알람 관리 PWA",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4f7f5",
-  "theme_color": "#008751",
+  "background_color": "#f2f5f3",
+  "theme_color": "#007a49",
   "lang": "ko",
   "icons": [
     {
