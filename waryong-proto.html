@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>와룡전 프로토타입</title>
+<style>
+  body{margin:0;background:#2b2418;color:#e8dcc0;font-family:"Noto Serif KR","Malgun Gothic",serif;
+       display:flex;flex-direction:column;align-items:center;padding:10px}
+  #wrap{position:relative;width:1200px;height:720px}
+  canvas{display:block;border:3px solid #5a4528;background:#e9dcb8;cursor:crosshair}
+  #bar{width:1200px;display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:14px}
+  button{background:#6b4f2a;color:#f3e8c8;border:1px solid #3a2a14;padding:6px 14px;cursor:pointer;font-size:14px;font-family:inherit}
+  button:hover{background:#85632f} button.on{background:#a8442c}
+  #fbar{width:1200px;display:flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}
+  #fbar button.cur{background:#2a5fa8;border-color:#fff}
+  #fbar button:disabled{opacity:.4;cursor:default}
+  #terrainInfo{margin-left:auto;color:#ffd98a}
+  #sbar{width:1200px;display:flex;gap:8px;align-items:center;margin-top:6px;font-size:14px}
+  #mpBox{position:relative;width:220px;height:22px;background:#222;border:1px solid #000}
+  #mpFill{height:100%;width:50%;background:linear-gradient(#5fa8e8,#2a5fa8)}
+  #mpText{position:absolute;inset:0;text-align:center;line-height:22px;font-size:12px;color:#fff}
+  #sbar button.cur{background:#a8442c;border-color:#fff}
+  #sbar button:disabled{opacity:.4;cursor:default}
+  #sHint{color:#ffd98a;font-size:12px}
+  #overlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+           background:rgba(20,14,6,.65)}
+  #overlay h1{font-size:90px;margin:0 0 20px;letter-spacing:12px}
+  #overlay button{font-size:22px;padding:10px 30px}
+
+/* ---- 4단계: 남색/금색 HUD 테마 ---- */
+html,body{height:100%;overflow:hidden}
+body{display:block;padding:0;background:radial-gradient(ellipse at center,#16244a 0%,#0a1024 70%,#05070f 100%);
+     color:#e8d9a8;font-family:"Noto Serif KR","Malgun Gothic",serif}
+#app{position:absolute;left:0;top:0;width:1200px;transform-origin:0 0}
+#bar,#fbar,#sbar{box-sizing:border-box;background:linear-gradient(#111b3a,#0a1026);border:1px solid #8a7330;
+     box-shadow:inset 0 0 0 1px #0a1026,0 2px 8px rgba(0,0,0,.6);padding:6px 12px;border-radius:3px;margin:0 0 6px}
+#fbar,#sbar{margin:6px 0 0}
+#bar b,#fbar b,#sbar b{color:#e6c36a;letter-spacing:2px}
+button{background:linear-gradient(#22345f,#121c38);color:#f0dc9a;border:1px solid #c9a24a;border-radius:3px;
+     padding:6px 14px;transition:filter .15s}
+button:hover{background:linear-gradient(#2f4a85,#18264a);filter:brightness(1.15)}
+button.on{background:linear-gradient(#a8442c,#6a2210)}
+#fbar button.cur{background:linear-gradient(#3a64b0,#1c3a78);border-color:#ffe08a;box-shadow:0 0 8px #ffd23c}
+#sbar button.cur{background:linear-gradient(#b8502f,#7a2a14);border-color:#ffe08a;box-shadow:0 0 8px #ff8a3c}
+canvas{border:3px solid #c9a24a;box-shadow:0 0 0 2px #0a1024,0 0 28px rgba(0,0,0,.8)}
+#mpBox{border:1px solid #c9a24a;border-radius:2px}
+#mpFill{background:linear-gradient(#6ab4ff,#2a5fa8)}
+#overlay{background:rgba(5,8,22,.72)}
+#overlay h1{text-shadow:0 0 18px #c9a24a,0 4px 0 #000}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="bar">
+  <b>와룡전 프로토타입</b>
+  <button id="btnPause">일시정지 (Space)</button>
+  <button id="btnSpeed">속도 x1</button>
+  <button id="btnMute">🔊 소리 켬 (M)</button>
+  <span style="font-size:12px" title="상성">[상성] 기병>보병>궁병>창병>기병 · 좌클릭/드래그: 선택 · 우클릭: 이동/공격 (선택 후 바닥 좌클릭도 이동)</span>
+</div>
+<div id="wrap">
+  <canvas id="c" width="1200" height="720"></canvas>
+  <div id="overlay"><h1 id="ovTitle"></h1><button id="btnRestart">다시 시작</button></div>
+</div>
+<div id="fbar">
+  <b>진형:</b>
+  <button data-f="hak">학익 (공격형)</button>
+  <button data-f="bang">방원 (방어형)</button>
+  <button data-f="chu">추행 (이동형)</button>
+  <span id="fDesc"></span>
+  <span id="terrainInfo"></span>
+</div>
+<div id="sbar">
+  <b>책략:</b>
+  <div id="mpBox"><div id="mpFill"></div><span id="mpText"></span></div>
+  <button data-s="fire">화계 [1]</button>
+  <button data-s="confuse">혼란 [2]</button>
+  <button data-s="rally">격려 [3]</button>
+  <span id="sHint"></span>
+</div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+ * 와룡전 프로토타입 1단계
+ * 구조:  CONFIG → Terrain(지형) → Unit(부대) → Combat(전투) →
+ *        Input(조작) → Renderer(렌더) → Game(루프/상태)
+ * 다음 단계 확장 포인트:
+ *   - 진형: Unit.formation 필드 + Combat.calcDamage() 보정 계수
+ *   - 계략: Unit.skills[] + Game.effects 에 범위/지속 효과 추가
+ * ===================================================================== */
+
+/* ---------- 설정 ---------- */
+const CONFIG = {
+  W:1200, H:720,
+  UNIT_W:46, UNIT_H:34,
+  SPEED:60,            // 기본 이동속도 px/s
+  ATTACK_RANGE:55,     // 교전 거리
+  ATTACK_INTERVAL:0.5, // 공격 주기(초)
+  BASE_DAMAGE:0.04,    // 병력 1당 공격 시 피해 비율
+  MORALE_LOSS:0.8,     // 피격 시 사기 감소 계수
+  ROUT_MORALE:0,       // (확장용) 사기 0일 때 전투력 저하
+};
+
+/* ---------- 병종 (상성 4순환: 기병 > 보병 > 궁병 > 창병 > 기병) ---------- */
+const UNIT_TYPES = {
+  inf:{name:'보병', beats:'arc'},
+  cav:{name:'기병', beats:'inf', speed:1.25},   // 기병은 기본적으로 빠름
+  spr:{name:'창병', beats:'cav'},
+  arc:{name:'궁병', beats:'spr'},
+};
+const TYPE_ADV=1.3, TYPE_DIS=0.75;   // 상성 유리/불리 공격력 배율
+/* ---------- 진형: 이동속도/공격/방어 배율 + 표시용 모양 ---------- */
+const FORMATIONS = {
+  hak: {name:'학익', desc:'공격 x1.25 / 방어 x0.85 / 이동 x1.0',  spd:1.0, atk:1.25, def:0.85},
+  bang:{name:'방원', desc:'공격 x0.85 / 방어 x1.35 / 이동 x0.8',  spd:0.8, atk:0.85, def:1.35},
+  chu: {name:'추행', desc:'공격 x0.8 / 방어 x0.85 / 이동 x1.4',   spd:1.4, atk:0.8,  def:0.85},
+};
+
+/* ---------- 계략 (팀 공용 책략 포인트 MP 소모 + 개별 쿨타임) ---------- */
+const MP_MAX=100, MP_START=50, MP_REGEN=3;   // 초당 충전량
+const SKILLS = {
+  fire:   {name:'화계', cost:30, cd:12, target:true,  radius:75, dur:8, dps:30, morale:6, moraleHit:15, forestMul:2},
+  confuse:{name:'혼란', cost:25, cd:15, target:true,  dur:6},
+  rally:  {name:'격려', cost:20, cd:10, target:false, morale:40, heal:0.08},
+};
+const PANIC_ON=20, PANIC_OFF=35;   // 공황 진입/해제 사기
+
+const TEAMS = {
+  shu:{name:'촉', color:'#2a5fa8', dark:'#173863'},
+  wei:{name:'위', color:'#b3322a', dark:'#6e1812'},
+};
+
+/* ---------- 지형 (단순 도형으로 정의, 다음 단계에서 이동/방어 보정 연결 가능) ---------- */
+const Terrain = {
+  river:{y:330,h:70},                       // 가로로 흐르는 강
+  bridges:[{x:240,w:70},{x:880,w:70}],      // 다리
+  mountains:[{x:120,y:110,r:80},{x:420,y:70,r:60},{x:760,y:120,r:90},{x:1050,y:80,r:65},
+             {x:200,y:620,r:70},{x:620,y:640,r:75},{x:1000,y:610,r:80}],
+  forests:[{x:560,y:200,r:50},{x:640,y:230,r:40},{x:430,y:500,r:55},{x:760,y:520,r:50},{x:90,y:470,r:40}],
+  // 강 위인가? (다리 위는 제외). 이동 속도 감소 등에 사용 가능
+  inRiver(x,y){
+    if(y<this.river.y||y>this.river.y+this.river.h) return false;
+    return !this.bridges.some(b=>x>=b.x&&x<=b.x+b.w);
+  },
+  // 지형 효과 조회: spd=이동배율, def=방어배율(클수록 단단), taken=받는피해 배율
+  // [확장] 새 지형은 여기에 분기만 추가하면 이동/전투에 자동 반영됨
+  effectAt(x,y){
+    if(this.inRiver(x,y)) return {name:'강',spd:0.35,def:1,taken:1.3,text:'강: 이동 크게 감소 · 받는 피해 +30%'};
+    if(this.forests.some(f=>Math.hypot(x-f.x,y-f.y)<f.r)) return {name:'숲',spd:0.7,def:1.25,taken:1,text:'숲: 이동 -30% · 방어 +25%'};
+    if(this.mountains.some(m=>Math.hypot(x-m.x,y-m.y)<m.r*0.7)) return {name:'산',spd:0.5,def:1.1,taken:1,text:'산: 이동 -50% · 방어 +10%'};
+    if(this.bridges.some(b=>x>=b.x&&x<=b.x+b.w&&y>=this.river.y-4&&y<=this.river.y+this.river.h+4)) return {name:'다리',spd:1,def:1,taken:1,text:'다리: 강을 안전하게 건넘'};
+    return {name:'평지',spd:1,def:1,taken:1,text:'평지: 효과 없음'};
+  },
+  speedMul(x,y){return this.effectAt(x,y).spd;},
+  draw(ctx){
+    // 양피지 배경
+    const g=ctx.createRadialGradient(600,360,100,600,360,800);
+    g.addColorStop(0,'#efe3c0'); g.addColorStop(1,'#cdb98a');
+    ctx.fillStyle=g; ctx.fillRect(0,0,CONFIG.W,CONFIG.H);
+    // 종이 질감 점
+    ctx.fillStyle='rgba(90,70,40,0.05)';
+    for(let i=0;i<300;i++){ctx.fillRect((i*137)%CONFIG.W,(i*89)%CONFIG.H,2,2);}
+    // 강 (수묵 청회색)
+    const r=this.river;
+    ctx.fillStyle='rgba(90,120,135,0.55)'; ctx.fillRect(0,r.y,CONFIG.W,r.h);
+    ctx.strokeStyle='rgba(50,80,95,0.5)'; ctx.lineWidth=1;
+    for(let x=0;x<CONFIG.W;x+=40){ctx.beginPath();ctx.moveTo(x,r.y+20);ctx.quadraticCurveTo(x+10,r.y+12,x+20,r.y+20);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x+15,r.y+48);ctx.quadraticCurveTo(x+25,r.y+40,x+35,r.y+48);ctx.stroke();}
+    // 다리
+    for(const b of this.bridges){
+      ctx.fillStyle='#8a6a3c'; ctx.fillRect(b.x,r.y-4,b.w,r.h+8);
+      ctx.strokeStyle='#4a3519'; ctx.lineWidth=1;
+      for(let y=r.y;y<r.y+r.h;y+=8){ctx.beginPath();ctx.moveTo(b.x,y);ctx.lineTo(b.x+b.w,y);ctx.stroke();}
+      ctx.strokeRect(b.x,r.y-4,b.w,r.h+8);
+    }
+    // 산 (먹색 삼각형)
+    for(const m of this.mountains){
+      ctx.fillStyle='rgba(70,65,55,0.55)';
+      ctx.beginPath();ctx.moveTo(m.x-m.r,m.y+m.r*0.6);ctx.lineTo(m.x-m.r*0.1,m.y-m.r*0.6);ctx.lineTo(m.x+m.r,m.y+m.r*0.6);ctx.closePath();ctx.fill();
+      ctx.fillStyle='rgba(40,35,28,0.5)';
+      ctx.beginPath();ctx.moveTo(m.x-m.r*0.1,m.y-m.r*0.6);ctx.lineTo(m.x+m.r,m.y+m.r*0.6);ctx.lineTo(m.x+m.r*0.2,m.y+m.r*0.6);ctx.closePath();ctx.fill();
+    }
+    // 숲 (녹색 원 군집)
+    for(const f of this.forests){
+      for(let i=0;i<7;i++){
+        const a=i*2.4, d=f.r*0.55*((i%3)/2+0.2);
+        ctx.fillStyle='rgba(60,100,50,0.5)';
+        ctx.beginPath();ctx.arc(f.x+Math.cos(a)*d,f.y+Math.sin(a)*d,f.r*0.42,0,7);ctx.fill();
+      }
+    }
+  }
+};
+
+/* ---------- 부대 ---------- */
+class Unit{
+  constructor(name,team,x,y,type){
+    this.name=name; this.team=team; this.type=type;
+    this.x=x; this.y=y;
+    this.maxTroops=1000; this.troops=1000;
+    this.maxMorale=100;  this.morale=100;
+    this.dest=null;          // 이동 목표 {x,y}
+    this.target=null;        // 추적/공격 대상 Unit
+    this.selected=false;
+    this.cool=0;             // 공격 쿨다운
+    this.alive=true;
+    this.hitFlash=0;
+    this.formation='hak';    // 진형 (FORMATIONS 키)
+    this.skills=[];          // [확장] 개별 계략
+    this.facing=team==='shu'?-Math.PI/2:Math.PI/2;  // 바라보는 방향(측면/후방 판정)
+    this.confused=0;         // 혼란 남은 시간
+    this.panic=false;        // 공황 상태
+    this.burning=0;          // 화계 피격 표시(AI 회피용)
+  }
+  get isAlly(){return this.team==='shu';}
+  moveTo(x,y){this.dest={x:Math.max(20,Math.min(CONFIG.W-20,x)),y:Math.max(20,Math.min(CONFIG.H-20,y))};this.target=null;}
+  attack(unit){this.target=unit;this.dest=null;}
+  update(dt,game){
+    this.cool-=dt; this.hitFlash=Math.max(0,this.hitFlash-dt);
+    // 대상이 퇴각했으면 해제
+    if(this.target&&!this.target.alive) this.target=null;
+    // 사기 서서히 회복
+    this.morale=Math.min(this.maxMorale,this.morale+dt*(this.panic?2:0.5));
+    this.burning=Math.max(0,this.burning-dt);
+    // 혼란: 이동/공격 불가
+    if(this.confused>0){this.confused-=dt;return;}
+    // 공황: 사기 20 이하 → 명령 무시하고 후퇴, 공격력 급감
+    if(!this.panic&&this.morale<=PANIC_ON){this.panic=true;
+      game.effects.push({type:'text',x:this.x,y:this.y-40,t:0,life:1.2,text:'공황!'});}
+    else if(this.panic&&this.morale>=PANIC_OFF) this.panic=false;
+    if(this.panic){
+      this.target=null;this.dest=null;
+      const n=game.nearestEnemy(this);
+      if(n){
+        const d=dist(this,n)||1;
+        const sp=CONFIG.SPEED*(UNIT_TYPES[this.type].speed||1)*Terrain.speedMul(this.x,this.y)*dt;
+        this.x=Math.max(20,Math.min(CONFIG.W-20,this.x+(this.x-n.x)/d*sp));
+        this.y=Math.max(20,Math.min(CONFIG.H-20,this.y+(this.y-n.y)/d*sp));
+        this.facing=Math.atan2(this.y-n.y,this.x-n.x);   // 등을 보이며 도주
+        if(d<=CONFIG.ATTACK_RANGE&&this.cool<=0){this.cool=CONFIG.ATTACK_INTERVAL;Combat.strike(this,n,game);}
+      }
+      return;
+    }
+
+    // 적 AI (상성 판단, 화계 회피 등은 AI.think 참고)
+    if(!this.isAlly) AI.think(this,dt,game);
+    // 아군 자동 교전: 대기 중 사거리 내 적을 자동 공격
+    let goal=null;
+    if(this.target) goal=this.target;
+    else if(this.dest) goal=this.dest;
+    else {
+      const near=game.nearestEnemy(this);
+      if(near&&dist(this,near)<CONFIG.ATTACK_RANGE) this.fightTarget=near; // 제자리 교전
+    }
+
+    // 이동
+    if(goal){
+      const d=dist(this,goal);
+      const stopDist=this.target?CONFIG.ATTACK_RANGE*0.8:3;
+      if(d>stopDist){
+        this.facing=Math.atan2(goal.y-this.y,goal.x-this.x);
+        const sp=CONFIG.SPEED*(UNIT_TYPES[this.type].speed||1)*FORMATIONS[this.formation].spd*Terrain.speedMul(this.x,this.y)*dt;
+        this.x+=(goal.x-this.x)/d*Math.min(sp,d-stopDist+0.01);
+        this.y+=(goal.y-this.y)/d*Math.min(sp,d-stopDist+0.01);
+      } else if(this.dest) this.dest=null;
+    }
+
+    // 교전: 지정 대상 우선, 없으면 사거리 내 가장 가까운 적
+    let foe=this.target&&dist(this,this.target)<=CONFIG.ATTACK_RANGE?this.target:null;
+    if(!foe){const n=game.nearestEnemy(this); if(n&&dist(this,n)<=CONFIG.ATTACK_RANGE) foe=n;}
+    if(foe&&this.cool<=0){this.cool=CONFIG.ATTACK_INTERVAL;Combat.strike(this,foe,game);}
+  }
+}
+
+/* ---------- 적 AI: 일정 주기로 목표/진형 재판단 ---------- */
+const AI={
+  think(u,dt,game){
+    u.aiT=(u.aiT||0)-dt; u.aiScatter=Math.max(0,(u.aiScatter||0)-dt);
+    // 1) 화계를 맞으면 불길 반대 방향으로 흩어짐
+    if(u.burning>0&&u.aiScatter<=0){
+      const f=game.nearestFire(u)||u;
+      const ang=Math.atan2(u.y-f.y,u.x-f.x)+(Math.random()-.5)*1.4;
+      u.moveTo(u.x+Math.cos(ang)*150,u.y+Math.sin(ang)*150);
+      u.formation='chu'; u.aiScatter=2.5; u.aiT=2.5; return;
+    }
+    if(u.aiScatter>0||u.aiT>0) return;
+    u.aiT=0.5;
+    // 2) 목표 점수: 가까울수록, 내가 상성 유리/상대가 약할수록 선호, 날 이기는 적은 기피
+    let best=null,bs=1e9;
+    for(const o of game.units){
+      if(!o.alive||o.team===u.team) continue;
+      let sc=dist(u,o);
+      if(UNIT_TYPES[o.type].beats===u.type) sc+=350;
+      if(UNIT_TYPES[u.type].beats===o.type) sc-=200;
+      sc-=(1-o.troops/o.maxTroops)*120;
+      if(o.confused>0) sc-=150;
+      if(o.panic) sc-=100;
+      if(sc<bs){bs=sc;best=o;}
+    }
+    if(best&&u.target!==best) u.attack(best);
+    // 3) 진형: 멀면 추행, 병력 적으면 방원, 아니면 학익
+    if(best){
+      const d=dist(u,best);
+      u.formation=d>220?'chu':(u.troops/u.maxTroops<0.4?'bang':'hak');
+    }
+  }
+};
+
+/* ---------- 전투 계산 (진형/계략 보정은 여기에 추가) ---------- */
+const Combat={
+  // 피격 방향 판정: 수비측 facing 기준 정면/측면/후방
+  zone(att,def){
+    const vx=att.x-def.x, vy=att.y-def.y, d=Math.hypot(vx,vy)||1;
+    const dot=(vx*Math.cos(def.facing)+vy*Math.sin(def.facing))/d;
+    return dot>0.5?'front':(dot<-0.5?'rear':'flank');
+  },
+  calcDamage(att,def){
+    const moraleMul=0.5+0.5*(att.morale/att.maxMorale);   // 사기 낮으면 약해짐
+    const base=att.troops*CONFIG.BASE_DAMAGE*moraleMul;
+    // 병종 상성
+    let typeMul=1;
+    if(UNIT_TYPES[att.type].beats===def.type) typeMul=TYPE_ADV;
+    else if(UNIT_TYPES[def.type].beats===att.type) typeMul=TYPE_DIS;
+    // 진형 (공격측 공격력 / 수비측 방어력)
+    const atkF=FORMATIONS[att.formation].atk, defF=FORMATIONS[def.formation].def;
+    // 지형 (수비측 위치 기준)
+    const t=Terrain.effectAt(def.x,def.y);
+    const z=this.zone(att,def);
+    const zoneMul=z==='rear'?1.25:(z==='flank'?1.1:1);
+    const panicMul=att.panic?0.3:1;          // 공황 시 공격력 급감
+    const confMul=def.confused>0?1.3:1;      // 혼란 시 방어력 하락
+    return base*typeMul*atkF/(defF*t.def)*t.taken*zoneMul*panicMul*confMul*(0.85+Math.random()*0.3);
+  },
+  strike(att,def,game){
+    const dmg=this.calcDamage(att,def);
+    def.troops-=dmg;
+    game.effects.push({type:'dmg',x:def.x+(Math.random()-.5)*24,y:def.y-26,t:0,life:0.9,text:'-'+Math.max(1,Math.round(dmg)),ally:def.isAlly});
+    Sound.play('hit');
+    def.morale=Math.max(0,def.morale-dmg/def.maxTroops*100*CONFIG.MORALE_LOSS*3);
+    def.hitFlash=0.15;
+    // 사기 하락: 측면/후방 피격, 상성 불리
+    const zone=this.zone(att,def);
+    let extra=zone==='rear'?4:(zone==='flank'?2:0);
+    if(UNIT_TYPES[att.type].beats===def.type) extra+=2;
+    def.morale=Math.max(0,def.morale-extra);
+    if(zone!=='front'&&Math.random()<0.2) game.effects.push({type:'text',x:def.x,y:def.y-30,t:0,life:0.7,text:zone==='rear'?'배후 공격!':'측면 공격!'});
+    att.facing=Math.atan2(def.y-att.y,def.x-att.x);
+    // 칼질 이펙트
+    const mx=(att.x+def.x)/2, my=(att.y+def.y)/2;
+    if(att.team==='shu'||def.team==='shu'){
+      const tm=UNIT_TYPES[att.type].beats===def.type?1:UNIT_TYPES[def.type].beats===att.type?-1:0;
+      if(tm&&Math.random()<0.25) game.effects.push({type:'text',x:mx,y:my-20,t:0,life:0.7,text:tm>0?'상성 유리!':'상성 불리'});
+    }
+    game.effects.push({type:'slash',x:mx,y:my,t:0,life:0.25,a:Math.random()*6.28});
+    if(att.type==='arc') game.effects.push({type:'arrow',x0:att.x,y0:att.y,x1:def.x,y1:def.y,t:0,life:0.3});
+    game.effects.push({type:'ring',x:mx,y:my,t:0,life:0.3,r:20,color:'#ffd98a'});
+    for(let i=0;i<5;i++) game.effects.push({type:'spark',x:mx,y:my,vx:(Math.random()-.5)*120,vy:(Math.random()-.5)*120,t:0,life:0.3});
+    if(def.troops<=0){def.troops=0;def.alive=false;game.shake=Math.max(game.shake,4);Sound.play('fall');
+      game.effects.push({type:'text',x:def.x,y:def.y-30,t:0,life:1.5,text:def.name+' 퇴각!'});}
+  }
+};
+
+/* ---------- 렌더링 ---------- */
+const Renderer={
+  drawBar(ctx,x,y,w,h,ratio,color){
+    ctx.fillStyle='#222';ctx.fillRect(x,y,w,h);
+    ctx.fillStyle=color;ctx.fillRect(x,y,w*Math.max(0,ratio),h);
+    ctx.strokeStyle='#000';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w,h);
+  },
+  // 진형별 병사 점 배치 (적 방향이 위쪽이라 가정: 아군은 위, 적군은 아래를 향함)
+  FORM_DOTS:{
+    hak:[[0,-10],[-8,-5],[8,-5],[-16,0],[16,0],[-5,3],[5,3]],         // V자 학익 (날개 펼침)
+    bang:[[0,-10],[10,-5],[10,5],[0,10],[-10,5],[-10,-5],[0,0]],      // 원형
+    chu:[[0,-11],[0,-5],[0,1],[0,7],[0,13],[-4,-8],[4,-8]],           // 세로 종대
+  },
+  drawFormation(ctx,u){
+    const dir=u.isAlly?1:-1;
+    ctx.fillStyle='rgba(255,255,255,0.65)';
+    for(const [dx,dy] of this.FORM_DOTS[u.formation]) ctx.fillRect(u.x+dx-2,u.y+dy*dir*0.9-2,4,4);
+  },
+  // 상태 표시: 혼란(별), 공황(떨림 문구)
+  drawStatus(ctx,u){
+    ctx.textAlign='center';ctx.font='bold 12px "Malgun Gothic",sans-serif';
+    if(u.confused>0){   // 머리 위를 도는 별
+      const tm=performance.now()/1000,cy=u.y-CONFIG.UNIT_H/2-34;
+      for(let i=0;i<3;i++){const a=tm*4+i*2.094;ctx.fillStyle='#c8a0ff';ctx.fillText('★',u.x+Math.cos(a)*18,cy+Math.sin(a)*5);}
+      ctx.fillStyle='#e0c8ff';ctx.font='bold 11px "Malgun Gothic",sans-serif';ctx.fillText('혼란 '+u.confused.toFixed(0)+'s',u.x,cy-10);}
+    else if(u.panic){ctx.fillStyle='#d00';ctx.fillText('공황 ≫',u.x+(Math.random()-.5)*3,u.y-CONFIG.UNIT_H/2-32);}
+  },
+  // 방패 문양 (초상화 대체)
+  shield(ctx,x,y,s,fill,stroke){
+    ctx.beginPath();ctx.moveTo(x-s,y-s);ctx.lineTo(x+s,y-s);ctx.lineTo(x+s,y+s*0.2);
+    ctx.quadraticCurveTo(x+s,y+s*0.9,x,y+s*1.2);ctx.quadraticCurveTo(x-s,y+s*0.9,x-s,y+s*0.2);ctx.closePath();
+    ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=stroke;ctx.stroke();
+  },
+  // 부대 위 병종 배지
+  drawBadge(ctx,u){
+    const x=u.x+CONFIG.UNIT_W/2-2,y=u.y-CONFIG.UNIT_H/2-14;
+    this.shield(ctx,x,y,8,TEAMS[u.team].color,'#e6c36a');
+    ctx.fillStyle='#fff';ctx.font='bold 10px "Malgun Gothic",sans-serif';ctx.textAlign='center';
+    ctx.fillText(TYPE_CH[u.type],x,y+4);
+  },
+  roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
+  },
+  // 상단 HUD: 좌=아군, 우=적군 장수 카드 (방패 문양 + 병종 배지 + 병력/사기)
+  drawHUD(ctx,units){
+    const cw=160,ch=46,gap=6;
+    for(const team of ['shu','wei']){
+      const list=units.filter(u=>u.team===team), T=TEAMS[team];
+      list.forEach((u,i)=>{
+        const x=team==='shu'?10+i*(cw+gap):CONFIG.W-10-3*cw-2*gap+i*(cw+gap), y=8;
+        ctx.globalAlpha=u.alive?1:0.35;
+        const g=ctx.createLinearGradient(0,y,0,y+ch);g.addColorStop(0,'rgba(22,34,72,0.92)');g.addColorStop(1,'rgba(8,13,32,0.92)');
+        this.roundRect(ctx,x,y,cw,ch,5);ctx.fillStyle=g;ctx.fill();
+        ctx.lineWidth=u.selected?2.5:1.5;ctx.strokeStyle=u.selected?'#ffe08a':'#a88a3a';ctx.stroke();
+        this.shield(ctx,x+22,y+17,12,T.color,'#e6c36a');
+        ctx.fillStyle='#fff';ctx.font='bold 14px "Malgun Gothic",sans-serif';ctx.textAlign='center';ctx.fillText(u.name[0],x+22,y+22);
+        ctx.beginPath();ctx.arc(x+36,y+36,7,0,7);ctx.fillStyle='#c9a24a';ctx.fill();
+        ctx.fillStyle='#1a1a2e';ctx.font='bold 10px "Malgun Gothic",sans-serif';ctx.fillText(TYPE_CH[u.type],x+36,y+40);
+        ctx.fillStyle='#f0dc9a';ctx.font='bold 13px "Malgun Gothic",sans-serif';ctx.textAlign='left';
+        ctx.fillText(u.name+(u.alive?'':' (퇴각)')+(u.panic?' 공황':'')+(u.confused>0?' 혼란':''),x+50,y+16);
+        this.drawBar(ctx,x+50,y+22,100,7,u.troops/u.maxTroops,'#4caf50');
+        this.drawBar(ctx,x+50,y+32,100,5,u.morale/u.maxMorale,'#e0b030');
+        ctx.fillStyle='#bcae80';ctx.font='9px sans-serif';ctx.fillText(FORMATIONS[u.formation].name+' '+Math.ceil(u.troops),x+50,y+44);
+        ctx.globalAlpha=1;
+      });
+    }
+  },
+  // 화염/연기 파티클
+  drawParticles(ctx,ps){
+    for(const p of ps){ if(!p.smoke)continue; const k=p.t/p.life;
+      ctx.fillStyle=`rgba(60,55,50,${0.35*(1-k)})`;ctx.beginPath();ctx.arc(p.x,p.y,p.s*(1+k*1.5),0,7);ctx.fill();}
+    ctx.globalCompositeOperation='lighter';
+    for(const p of ps){ if(p.smoke)continue; const k=p.t/p.life;
+      ctx.fillStyle=`rgba(255,${(160-k*120)|0},30,${0.7*(1-k)})`;ctx.beginPath();ctx.arc(p.x,p.y,p.s*(1-k*0.7),0,7);ctx.fill();}
+    ctx.globalCompositeOperation='source-over';
+  },
+  drawFires(ctx,fires){
+    for(const f of fires){
+      const a=Math.min(1,f.life-f.t);
+      ctx.fillStyle=`rgba(255,90,20,${0.18*Math.min(1,a)})`;
+      ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,7);ctx.fill();
+    }
+  },
+  drawUnit(ctx,u){
+    const T=TEAMS[u.team], w=CONFIG.UNIT_W, h=CONFIG.UNIT_H;
+    if(u.selected){
+      ctx.strokeStyle='#ffd23c';ctx.lineWidth=2;ctx.setLineDash([5,3]);
+      ctx.beginPath();ctx.ellipse(u.x,u.y+4,w*0.8,h*0.9,0,0,7);ctx.stroke();ctx.setLineDash([]);
+    }
+    // 그림자
+    ctx.fillStyle='rgba(30,20,10,0.25)';ctx.beginPath();ctx.ellipse(u.x,u.y+h/2,w*0.6,6,0,0,7);ctx.fill();
+    // 병사 사각형
+    ctx.fillStyle=u.hitFlash>0?'#fff':T.color;
+    ctx.fillRect(u.x-w/2,u.y-h/2,w,h);
+    ctx.strokeStyle=T.dark;ctx.lineWidth=2;ctx.strokeRect(u.x-w/2,u.y-h/2,w,h);
+    // 병사 점
+    this.drawFormation(ctx,u);
+    // 깃발
+    ctx.strokeStyle='#3a2a14';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(u.x-w/2+4,u.y-h/2);ctx.lineTo(u.x-w/2+4,u.y-h/2-26);ctx.stroke();
+    ctx.fillStyle=T.color;ctx.beginPath();
+    ctx.moveTo(u.x-w/2+4,u.y-h/2-26);ctx.lineTo(u.x-w/2+24,u.y-h/2-20);ctx.lineTo(u.x-w/2+4,u.y-h/2-13);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='bold 9px sans-serif';ctx.textAlign='left';
+    ctx.fillText(T.name,u.x-w/2+8,u.y-h/2-17);
+    this.drawBadge(ctx,u);
+    this.drawStatus(ctx,u);
+    // 이름
+    ctx.font='bold 13px "Malgun Gothic",sans-serif';ctx.textAlign='center';
+    ctx.lineWidth=3;ctx.strokeStyle='rgba(240,230,200,0.9)';ctx.strokeText(u.name,u.x,u.y+h/2+14);
+    ctx.fillStyle=T.dark;ctx.fillText(u.name,u.x,u.y+h/2+14);
+    // 병력(녹색)·사기(황색) 게이지
+    this.drawBar(ctx,u.x-w/2,u.y+h/2+18,w,5,u.troops/u.maxTroops,'#4caf50');
+    this.drawBar(ctx,u.x-w/2,u.y+h/2+25,w,4,u.morale/u.maxMorale,'#e0b030');
+    ctx.fillStyle='#222';ctx.font='10px sans-serif';
+    ctx.fillText(UNIT_TYPES[u.type].name+' · '+FORMATIONS[u.formation].name+' · '+Math.ceil(u.troops),u.x,u.y+h/2+44);
+  },
+  drawEffects(ctx,list){
+    for(const e of list){
+      const p=e.t/e.life;
+      if(e.type==='slash'){
+        ctx.strokeStyle=`rgba(255,255,255,${1-p})`;ctx.lineWidth=3;
+        ctx.beginPath();ctx.moveTo(e.x-Math.cos(e.a)*14*p-Math.cos(e.a)*6,e.y-Math.sin(e.a)*14*p-Math.sin(e.a)*6);
+        ctx.lineTo(e.x+Math.cos(e.a)*14+Math.cos(e.a)*6*p,e.y+Math.sin(e.a)*14+Math.sin(e.a)*6*p);ctx.stroke();
+      } else if(e.type==='spark'){
+        ctx.fillStyle=`rgba(255,200,60,${1-p})`;ctx.fillRect(e.x+e.vx*e.t,e.y+e.vy*e.t,3,3);
+      } else if(e.type==='ring'){
+        ctx.globalAlpha=1-p;ctx.strokeStyle=e.color||'#fff';ctx.lineWidth=2;
+        ctx.beginPath();ctx.arc(e.x,e.y,(e.r||24)*(0.3+p),0,7);ctx.stroke();ctx.globalAlpha=1;
+      } else if(e.type==='dmg'){
+        const sz=Math.min(26,14+parseInt(e.text.slice(1))/8);
+        ctx.globalAlpha=1-p*p;ctx.font=`bold ${sz|0}px sans-serif`;ctx.textAlign='center';
+        ctx.lineWidth=3;ctx.strokeStyle='#000';const yy=e.y-p*30;ctx.strokeText(e.text,e.x,yy);
+        ctx.fillStyle=e.ally?'#ff6a5a':(e.fire?'#ffa040':'#ffe26a');ctx.fillText(e.text,e.x,yy);ctx.globalAlpha=1;
+      } else if(e.type==='arrow'){   // 화살 포물선 궤적
+        const pt=k=>({x:e.x0+(e.x1-e.x0)*k,y:e.y0+(e.y1-e.y0)*k-Math.sin(k*Math.PI)*40});
+        const a=pt(Math.max(0,p-0.12)),b=pt(p);
+        ctx.strokeStyle='#4a3519';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      } else if(e.type==='text'){
+        const col=/유리|회복|격려/.test(e.text)?'#8cf09a':/불리|공황|퇴각/.test(e.text)?'#ff8070':/화계/.test(e.text)?'#ffa848':/혼란/.test(e.text)?'#d0a8ff':'#ffe9a8';
+        ctx.globalAlpha=Math.min(1,(1-p)*2);ctx.font='bold 18px "Malgun Gothic",sans-serif';ctx.textAlign='center';
+        ctx.lineWidth=4;ctx.strokeStyle='rgba(10,10,30,0.9)';ctx.strokeText(e.text,e.x,e.y-p*20);
+        ctx.fillStyle=col;ctx.fillText(e.text,e.x,e.y-p*20);ctx.globalAlpha=1;
+      }
+    }
+  }
+};
+
+/* ---------- 유틸 ---------- */
+const TYPE_CH={inf:'보',cav:'기',spr:'창',arc:'궁'};   // 병종 배지 글자
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+
+/* ---------- 사운드 (Web Audio API 합성, 외부 파일 없음) ---------- */
+const Sound={
+  ctx:null,muted:false,last:{},
+  // 브라우저 정책상 사용자 입력 후 생성
+  unlock(){
+    if(!this.ctx){
+      const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
+      this.ctx=new AC(); this.master=this.ctx.createGain(); this.master.gain.value=0.35; this.master.connect(this.ctx.destination);
+    }
+    if(this.ctx.state==='suspended')this.ctx.resume();
+  },
+  tone(f,d,type='sine',vol=0.3,slide=null,delay=0){
+    const c=this.ctx,t=c.currentTime+delay,o=c.createOscillator(),g=c.createGain();
+    o.type=type;o.frequency.setValueAtTime(f,t);
+    if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);
+    o.connect(g);g.connect(this.master);o.start(t);o.stop(t+d+0.02);
+  },
+  noise(d,vol=0.3,freq=2000,type='lowpass',sweepTo=null){
+    const c=this.ctx,t=c.currentTime,n=(c.sampleRate*d)|0,b=c.createBuffer(1,n,c.sampleRate),a=b.getChannelData(0);
+    for(let i=0;i<n;i++)a[i]=Math.random()*2-1;
+    const src=c.createBufferSource();src.buffer=b;
+    const f=c.createBiquadFilter();f.type=type;f.frequency.setValueAtTime(freq,t);
+    if(sweepTo)f.frequency.exponentialRampToValueAtTime(sweepTo,t+d);
+    const g=c.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);
+    src.connect(f);f.connect(g);g.connect(this.master);src.start(t);
+  },
+  play(name){
+    if(this.muted||!this.ctx)return;
+    const now=performance.now();
+    if(now-(this.last[name]||0)<(name==='hit'?70:0))return;   // 교전음 과다 방지
+    this.last[name]=now;
+    const fn=this.defs[name]; if(fn)fn.call(this);
+  },
+  defs:{
+    select(){this.tone(660,0.08,'triangle',0.25);this.tone(880,0.08,'triangle',0.2,null,0.05);},
+    move(){this.tone(330,0.1,'square',0.1);this.tone(440,0.12,'square',0.1,null,0.07);},
+    hit(){this.noise(0.1,0.35,3000,'highpass');this.tone(140,0.12,'sine',0.35,60);this.tone(1800,0.05,'square',0.05,900);},
+    fall(){this.tone(220,0.5,'sawtooth',0.2,60);},
+    fire(){this.noise(0.9,0.5,1800,'lowpass',200);this.tone(90,0.7,'sine',0.5,35);},
+    confuse(){this.tone(500,0.5,'sine',0.25,250);this.tone(380,0.5,'sine',0.2,190);},
+    rally(){[523,659,784,1046].forEach((f,i)=>this.tone(f,0.25,'triangle',0.22,null,i*0.07));},
+    win(){[523,659,784,1046,784,1046].forEach((f,i)=>this.tone(f,0.35,'triangle',0.3,null,i*0.16));},
+    lose(){[392,349,311,262].forEach((f,i)=>this.tone(f,0.5,'sawtooth',0.2,null,i*0.25));},
+  }
+};
+
+/* ---------- 게임 ---------- */
+const Game={
+  canvas:document.getElementById('c'),
+  units:[],effects:[],fires:[],particles:[],shake:0,mp:MP_START,cd:{fire:0,confuse:0,rally:0},pending:null,paused:false,speed:1,over:false,
+  drag:null,mouse:{x:0,y:0},last:0,
+  init(){
+    this.ctx=this.canvas.getContext('2d');
+    this.bindInput();
+    this.fit();window.addEventListener('resize',()=>this.fit());
+    this.reset();
+    requestAnimationFrame(t=>{this.last=t;this.loop(t);});
+  },
+  reset(){
+    this.units=[
+      new Unit('유비','shu',500,640,'inf'),new Unit('관우','shu',300,600,'cav'),new Unit('장비','shu',720,610,'spr'),
+      new Unit('조조','wei',700,125,'inf'),new Unit('하후돈','wei',450,155,'cav'),new Unit('장료','wei',950,185,'spr'),
+    ];
+    this.effects=[];this.fires=[];this.particles=[];this.shake=0;this.mp=MP_START;this.cd={fire:0,confuse:0,rally:0};this.pending=null;this.over=false;this.paused=false;this.drag=null;
+    document.getElementById('overlay').style.display='none';
+    this.syncButtons();
+  },
+  nearestEnemy(u){
+    let best=null,bd=1e9;
+    for(const o of this.units){if(!o.alive||o.team===u.team)continue;const d=dist(u,o);if(d<bd){bd=d;best=o;}}
+    return best;
+  },
+  allies(){return this.units.filter(u=>u.alive&&u.isAlly);},
+  unitAt(x,y){
+    return this.units.find(u=>u.alive&&Math.abs(u.x-x)<=CONFIG.UNIT_W/2+4&&Math.abs(u.y-y)<=CONFIG.UNIT_H/2+4);
+  },
+  /* 입력 처리 */
+  bindInput(){
+    const c=this.canvas;
+    const pos=e=>{const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height};};  // 스케일 보정
+    c.addEventListener('contextmenu',e=>e.preventDefault());
+    c.addEventListener('mousedown',e=>{
+      const p=pos(e);
+      if(this.over)return;
+      // 계략 대상 지정 중: 좌클릭=시전, 우클릭=취소
+      if(this.pending){ if(e.button===0&&!this.paused) this.useSkill(this.pending,p); else this.pending=null; return; }
+      if(e.button===0) this.drag={x0:p.x,y0:p.y,x1:p.x,y1:p.y};
+      else if(e.button===2) this.command(p);
+    });
+    c.addEventListener('mousemove',e=>{
+      const p=pos(e);this.mouse=p;this.updateTerrainInfo();
+      if(this.drag){this.drag.x1=p.x;this.drag.y1=p.y;}
+    });
+    window.addEventListener('mouseup',e=>{
+      if(e.button!==0||!this.drag)return;
+      const d=this.drag;this.drag=null;
+      const moved=Math.hypot(d.x1-d.x0,d.y1-d.y0)>6;
+      const add=e.shiftKey;
+      if(moved){ Sound.play('select'); // 드래그 박스 선택
+        const x0=Math.min(d.x0,d.x1),x1=Math.max(d.x0,d.x1),y0=Math.min(d.y0,d.y1),y1=Math.max(d.y0,d.y1);
+        if(!add)this.allies().forEach(u=>u.selected=false);
+        this.allies().forEach(u=>{if(u.x>=x0&&u.x<=x1&&u.y>=y0&&u.y<=y1)u.selected=true;});
+      } else {
+        const hit=this.unitAt(d.x1,d.y1);
+        if(hit&&hit.isAlly){ Sound.play('select');
+          if(!add)this.allies().forEach(u=>u.selected=false);
+          hit.selected=!add||!hit.selected;
+        } else if(this.allies().some(u=>u.selected)){
+          this.command(d); // 선택 후 바닥/적 좌클릭 = 명령
+        }
+      }
+    });
+    document.querySelectorAll('#fbar [data-f]').forEach(b=>b.onclick=()=>{
+      this.allies().filter(u=>u.selected).forEach(u=>u.formation=b.dataset.f);
+      this.syncFormBar();
+    });
+    window.addEventListener('keydown',e=>{
+      if(e.code==='Space'){e.preventDefault();this.togglePause();}
+      else if(e.code==='Escape') this.pending=null;
+      else if(e.code==='KeyM') this.toggleMute();
+      else if(e.code==='Digit1') this.pickSkill('fire');
+      else if(e.code==='Digit2') this.pickSkill('confuse');
+      else if(e.code==='Digit3') this.pickSkill('rally');
+    });
+    document.getElementById('btnPause').onclick=()=>this.togglePause();
+    document.getElementById('btnSpeed').onclick=()=>{this.speed=this.speed===1?2:1;this.syncButtons();};
+    document.getElementById('btnRestart').onclick=()=>this.reset();
+    document.getElementById('btnMute').onclick=()=>this.toggleMute();
+    window.addEventListener('pointerdown',()=>Sound.unlock());
+    window.addEventListener('keydown',()=>Sound.unlock());
+    document.querySelectorAll('#sbar [data-s]').forEach(b=>b.onclick=()=>this.pickSkill(b.dataset.s));
+  },
+  /* 명령 발행: 적 위면 추적·교전, 아니면 이동 */
+  command(p){
+    const sel=this.allies().filter(u=>u.selected);
+    if(!sel.length)return;
+    const hit=this.unitAt(p.x,p.y);
+    if(hit&&!hit.isAlly){
+      sel.forEach(u=>u.attack(hit)); Sound.play('move');
+      this.effects.push({type:'text',x:hit.x,y:hit.y-40,t:0,life:0.8,text:'공격!'});
+    } else {
+      // 여러 부대는 약간 흩어서 겹침 방지 (확장: 진형 배치)
+      sel.forEach((u,i)=>{
+        const off=sel.length>1?{x:(i-(sel.length-1)/2)*55,y:0}:{x:0,y:0};
+        u.moveTo(p.x+off.x,p.y+off.y);
+      });
+      this.effects.push({type:'ring',x:p.x,y:p.y,t:0,life:0.5,r:22,color:'#7fd0ff'}); Sound.play('move');
+    }
+  },
+  /* 하단 진형 바: 선택 부대의 현재 진형 강조 */
+  syncFormBar(){
+    const sel=this.allies().filter(u=>u.selected);
+    const cur=sel.length&&sel.every(u=>u.formation===sel[0].formation)?sel[0].formation:null;
+    document.querySelectorAll('#fbar [data-f]').forEach(b=>{b.disabled=!sel.length;b.classList.toggle('cur',b.dataset.f===cur);});
+    document.getElementById('fDesc').textContent=cur?FORMATIONS[cur].desc:(sel.length?'(진형 혼합)':'부대를 선택하세요');
+  },
+  /* 지형 효과 표시: 마우스 위치, 선택 부대 위치 */
+  updateTerrainInfo(){
+    const t=Terrain.effectAt(this.mouse.x,this.mouse.y);
+    document.getElementById('terrainInfo').textContent=t.text;
+  },
+  /* 반응형: 전체 UI(#app)를 창 크기에 맞춰 비율 유지 스케일 */
+  fit(){
+    const app=document.getElementById('app'),h=app.offsetHeight;
+    const sc=Math.min(window.innerWidth/1200,window.innerHeight/h);
+    app.style.transform='scale('+sc+')';
+    app.style.left=((window.innerWidth-1200*sc)/2)+'px';
+    app.style.top=((window.innerHeight-h*sc)/2)+'px';
+  },
+  toggleMute(){
+    Sound.unlock();Sound.muted=!Sound.muted;
+    document.getElementById('btnMute').textContent=Sound.muted?'🔇 음소거 (M)':'🔊 소리 켬 (M)';
+  },
+  /* ===== 계략 시스템 ===== */
+  skillReady(k){return this.mp>=SKILLS[k].cost&&this.cd[k]<=0;},
+  hint(t){document.getElementById('sHint').textContent=t;},
+  // 버튼/단축키: 대상형은 지정 모드 진입, 즉발형(격려)은 바로 시전
+  pickSkill(k){
+    if(this.over||this.paused)return;
+    if(!this.skillReady(k)){this.hint('책략 포인트 부족 또는 쿨타임');return;}
+    if(SKILLS[k].target){this.pending=this.pending===k?null:k;this.hint('');}
+    else this.useSkill(k,null);
+  },
+  useSkill(k,p){
+    const S=SKILLS[k];
+    if(!this.skillReady(k))return;
+    if(k==='fire'){
+      const hit=this.unitAt(p.x,p.y);
+      const c=hit&&!hit.isAlly?{x:hit.x,y:hit.y}:{x:p.x,y:p.y};
+      const forest=Terrain.effectAt(c.x,c.y).name==='숲';
+      this.fires.push({x:c.x,y:c.y,r:S.radius,t:0,life:S.dur,mul:forest?S.forestMul:1});
+      for(const u of this.units) if(u.alive&&dist(u,c)<S.radius&&!u.isAlly) u.morale=Math.max(0,u.morale-S.moraleHit);
+      const hits=this.units.filter(u=>u.alive&&!u.isAlly&&dist(u,c)<S.radius).length;
+      this.effects.push({type:'text',x:c.x,y:c.y-S.radius,t:0,life:1.2,text:(hits?'화계 적중!':'화계!')+(forest?' (숲 x2)':'')});
+      this.shake=7;
+    } else if(k==='confuse'){
+      let tg=this.unitAt(p.x,p.y); if(tg&&tg.isAlly)tg=null;
+      if(!tg){let bd=70;for(const u of this.units)if(u.alive&&!u.isAlly&&dist(u,p)<bd){bd=dist(u,p);tg=u;}}
+      if(!tg){this.hint('적 부대를 지정하세요');return;}
+      tg.confused=S.dur;tg.target=null;tg.dest=null;
+      this.effects.push({type:'text',x:tg.x,y:tg.y-40,t:0,life:1,text:'혼란!'});
+    } else if(k==='rally'){
+      const sel=this.allies().filter(u=>u.selected);
+      if(!sel.length){this.hint('격려할 아군 부대를 선택하세요');return;}
+      for(const u of sel){
+        u.morale=Math.min(u.maxMorale,u.morale+S.morale);
+        u.troops=Math.min(u.maxTroops,u.troops+u.maxTroops*S.heal);
+        if(u.morale>=PANIC_OFF)u.panic=false;
+        this.effects.push({type:'text',x:u.x,y:u.y-40,t:0,life:1,text:'격려! 사기 회복'});
+      }
+    }
+    Sound.play(k);
+    this.mp-=S.cost; this.cd[k]=S.cd; this.pending=null; this.hint('');
+  },
+  nearestFire(u){
+    let b=null,bd=1e9;for(const f of this.fires){const d=dist(u,f);if(d<bd){bd=d;b=f;}}return b;
+  },
+  updateSkills(dt){
+    this.mp=Math.min(MP_MAX,this.mp+MP_REGEN*dt);
+    for(const k in this.cd)this.cd[k]=Math.max(0,this.cd[k]-dt);
+    for(const f of this.fires){
+      f.t+=dt; f.acc=(f.acc||0)+dt*60;
+      while(f.acc>=1&&this.particles.length<700){   // 불꽃/연기 파티클
+        f.acc-=1;const a=Math.random()*6.283,d=Math.sqrt(Math.random())*f.r*0.9,smoke=Math.random()<0.3;
+        this.particles.push({x:f.x+Math.cos(a)*d,y:f.y+Math.sin(a)*d,vx:(Math.random()-.5)*20,vy:-(smoke?25:50)-Math.random()*40,
+          t:0,life:smoke?1.6:0.6+Math.random()*0.4,smoke,s:smoke?10:7+Math.random()*6,ph:Math.random()*6});
+      }
+      f.acc=Math.min(f.acc,1);
+      for(const u of this.units){
+        if(!u.alive||dist(u,f)>=f.r)continue;
+        u.burning=0.6;
+        u.fireAcc=(u.fireAcc||0)+SKILLS.fire.dps*f.mul*dt;     // 지속 피해 숫자 표시
+        if(u.fireAcc>=30){this.effects.push({type:'dmg',x:u.x+(Math.random()-.5)*20,y:u.y-20,t:0,life:0.9,text:'-'+Math.round(u.fireAcc),ally:u.isAlly,fire:true});u.fireAcc=0;}
+        u.troops-=SKILLS.fire.dps*f.mul*dt;                       // 지속 피해 (아군도 피해!)
+        u.morale=Math.max(0,u.morale-SKILLS.fire.morale*dt);      // 사기 하락
+        if(u.troops<=0){u.troops=0;u.alive=false;
+          this.effects.push({type:'text',x:u.x,y:u.y-30,t:0,life:1.5,text:u.name+' 퇴각!'});}
+      }
+    }
+    this.fires=this.fires.filter(f=>f.t<f.life);
+  },
+  syncSkillBar(){
+    document.getElementById('mpFill').style.width=(this.mp/MP_MAX*100)+'%';
+    document.getElementById('mpText').textContent='책략 '+Math.floor(this.mp)+' / '+MP_MAX;
+    document.querySelectorAll('#sbar [data-s]').forEach(b=>{
+      const k=b.dataset.s,S=SKILLS[k];
+      b.textContent=S.name+' ('+S.cost+')'+(this.cd[k]>0?' '+Math.ceil(this.cd[k])+'s':'');
+      b.disabled=!this.skillReady(k);
+      b.classList.toggle('cur',this.pending===k);
+    });
+  },
+  togglePause(){if(this.over)return;this.paused=!this.paused;this.syncButtons();},
+  syncButtons(){
+    const bp=document.getElementById('btnPause');bp.classList.toggle('on',this.paused);
+    bp.textContent=this.paused?'재개 (Space)':'일시정지 (Space)';
+    document.getElementById('btnSpeed').textContent='속도 x'+this.speed;
+  },
+  update(dt){
+    for(const u of this.units)if(u.alive)u.update(dt,this);
+    // 부대 간 겹침 밀어내기
+    const L=this.units.filter(u=>u.alive);
+    for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){
+      const a=L[i],b=L[j],d=dist(a,b),min=40;
+      if(d<min&&d>0.01){const push=(min-d)/2;
+        a.x-=(b.x-a.x)/d*push;a.y-=(b.y-a.y)/d*push;b.x+=(b.x-a.x)/d*push;b.y+=(b.y-a.y)/d*push;}
+    }
+    this.updateSkills(dt);
+    for(const q of this.particles){q.t+=dt;q.x+=(q.vx+Math.sin(q.t*8+q.ph)*20)*dt;q.y+=q.vy*dt;}   // 흔들리는 불꽃
+    this.particles=this.particles.filter(q=>q.t<q.life);
+    for(const e of this.effects)e.t+=dt;
+    this.effects=this.effects.filter(e=>e.t<e.life);
+    this.checkVictory();
+  },
+  checkVictory(){
+    if(this.over)return;
+    const shu=this.units.some(u=>u.alive&&u.team==='shu');
+    const wei=this.units.some(u=>u.alive&&u.team==='wei');
+    if(shu&&wei)return;
+    this.over=true;
+    const t=document.getElementById('ovTitle');
+    t.textContent=shu?'승리':'패배';Sound.play(shu?'win':'lose');t.style.color=shu?'#7fb5ff':'#ff7b6b';
+    document.getElementById('overlay').style.display='flex';
+  },
+  render(){
+    const ctx=this.ctx;
+    ctx.save();
+    if(this.shake>0){ctx.translate((Math.random()-.5)*this.shake,(Math.random()-.5)*this.shake);this.shake=Math.max(0,this.shake-0.3);}
+    Terrain.draw(ctx);
+    Renderer.drawFires(ctx,this.fires);
+    // y 정렬로 그리기
+    [...this.units].filter(u=>u.alive).sort((a,b)=>a.y-b.y).forEach(u=>Renderer.drawUnit(ctx,u));
+    Renderer.drawParticles(ctx,this.particles);
+    Renderer.drawEffects(ctx,this.effects);
+    if(this.pending){ // 대상 지정 커서
+      const S=SKILLS[this.pending],m=this.mouse;
+      ctx.strokeStyle=this.pending==='fire'?'#ff6a20':'#8a2be2';ctx.lineWidth=2;ctx.setLineDash([6,4]);
+      ctx.beginPath();ctx.arc(m.x,m.y,this.pending==='fire'?S.radius:30,0,7);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='#000';ctx.font='bold 15px "Malgun Gothic",sans-serif';ctx.textAlign='center';
+      ctx.fillText(S.name+' 대상 지정 (좌클릭 시전 / 우클릭·Esc 취소)',CONFIG.W/2,84);
+    }
+    if(this.drag&&Math.hypot(this.drag.x1-this.drag.x0,this.drag.y1-this.drag.y0)>6){
+      const d=this.drag;ctx.strokeStyle='#ffd23c';ctx.fillStyle='rgba(255,210,60,0.12)';ctx.lineWidth=1;
+      ctx.fillRect(d.x0,d.y0,d.x1-d.x0,d.y1-d.y0);ctx.strokeRect(d.x0,d.y0,d.x1-d.x0,d.y1-d.y0);
+    }
+    ctx.restore();
+    // 비네트(수묵화 가장자리 어둡게) + HUD
+    const vg=ctx.createRadialGradient(600,360,350,600,360,780);vg.addColorStop(0,'rgba(30,20,10,0)');vg.addColorStop(1,'rgba(30,20,10,0.4)');
+    ctx.fillStyle=vg;ctx.fillRect(0,0,CONFIG.W,CONFIG.H);
+    Renderer.drawHUD(ctx,this.units);
+    if(this.paused&&!this.over){
+      ctx.fillStyle='rgba(0,0,0,0.25)';ctx.fillRect(0,0,CONFIG.W,CONFIG.H);
+      ctx.fillStyle='#fff';ctx.font='bold 48px "Malgun Gothic",sans-serif';ctx.textAlign='center';
+      ctx.fillText('일시정지',CONFIG.W/2,CONFIG.H/2);
+    }
+  },
+  loop(t){
+    const dt=Math.min(0.05,(t-this.last)/1000);this.last=t;
+    if(!this.paused&&!this.over){
+      // 2배속은 업데이트를 두 번 수행
+      for(let i=0;i<this.speed;i++)this.update(dt);
+    }
+    this.syncFormBar();
+    this.syncSkillBar();
+    this.render();
+    requestAnimationFrame(tt=>this.loop(tt));
+  }
+};
+Game.init();
+</script>
+</body>
+</html>
