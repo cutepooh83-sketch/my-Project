@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEON STARFALL 다운로드</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 20%, #141b3d, #04050d 75%);
+      color: #e8f6ff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      padding: 32px 24px;
+      border-radius: 18px;
+      background: rgba(10, 16, 38, 0.85);
+      border: 1.5px solid rgba(0, 255, 255, 0.45);
+      box-shadow: 0 0 32px rgba(0, 220, 255, 0.25), 0 0 70px rgba(255, 0, 200, 0.12);
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #0ff;
+      border: 1px solid rgba(0, 255, 255, 0.5);
+      background: rgba(0, 255, 255, 0.08);
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 30px;
+      letter-spacing: 2px;
+      background: linear-gradient(90deg, #0ff, #f0f, #fd4);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 22px rgba(0, 255, 255, 0.35);
+    }
+    p {
+      margin: 0 0 24px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: #a9c7e8;
+    }
+    .btns {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 16px 20px;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: linear-gradient(90deg, #00e5ff, #0099ff);
+      color: #02101f;
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.55);
+    }
+    .btn-secondary {
+      background: rgba(255, 0, 200, 0.14);
+      color: #ff9df0;
+      border: 1.5px solid rgba(255, 0, 200, 0.6);
+      box-shadow: 0 0 16px rgba(255, 0, 200, 0.25);
+    }
+    .btn-zip {
+      background: rgba(255, 221, 68, 0.12);
+      color: #ffdd66;
+      border: 1.5px solid rgba(255, 221, 68, 0.55);
+      font-size: 15px;
+      padding: 13px 18px;
+    }
+    .status {
+      margin-top: 16px;
+      font-size: 13px;
+      color: #7ee8fa;
+      min-height: 20px;
+    }
+    .tip {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 12.5px;
+      color: #88a4c4;
+      text-align: left;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <span class="badge">단일 HTML 오프라인 실행파일</span>
+    <h1>NEON STARFALL</h1>
+    <p>외부 이미지나 인터넷 연결 없이 파일 하나로<br/>PC와 휴대폰에서 바로 실행되는 네온 아케이드 슈팅 게임</p>
+
+    <div class="btns">
+      <a id="dlHtml" class="btn btn-primary" href="./galaga-neon.html" download="galaga-neon.html">
+        ⬇ galaga-neon.html 다운로드
+      </a>
+      <a id="dlZip" class="btn btn-zip" href="./galaga-neon.zip" download="galaga-neon.zip">
+        📦 ZIP 파일로 다운로드 (모바일 저장용)
+      </a>
+      <a class="btn btn-secondary" href="./galaga-neon.html">
+        ▶ 다운로드 없이 바로 플레이
+      </a>
+    </div>
+
+    <div id="status" class="status"></div>
+
+    <div class="tip">
+      • <b>PC</b>: 다운로드한 <code>galaga-neon.html</code>을 더블클릭하면 바로 실행됩니다.<br/>
+      • <b>휴대폰</b>: 일부 모바일 브라우저는 HTML을 바로 열기도 합니다. 파일로 저장하려면 <b>ZIP 파일로 다운로드</b> 후 압축을 풀어 열어주세요.
+    </div>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    document.getElementById('dlHtml').addEventListener('click', async (e) => {
+      e.preventDefault();
+      statusEl.textContent = '파일 준비 중...';
+      try {
+        const res = await fetch('./galaga-neon.html', { cache: 'no-cache' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const blob = await res.blob();
+        const fileBlob = new Blob([blob], { type: 'application/octet-stream' });
+        const url = URL.createObjectURL(fileBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'galaga-neon.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        statusEl.textContent = '다운로드가 시작되었습니다! (다운로드 폴더를 확인하세요)';
+      } catch (err) {
+        window.location.href = './galaga-neon.html';
+      }
+    });
+  </script>
+</body>
+</html>
